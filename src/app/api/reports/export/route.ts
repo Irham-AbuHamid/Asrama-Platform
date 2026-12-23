@@ -25,6 +25,24 @@ export async function GET(request: NextRequest) {
   const dateTo = searchParams.get("to") || getBangkokDateISO();
   const dormitoryId = searchParams.get("dormitoryId") || "";
 
+  const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+  if (!["attendance", "leaves", "students"].includes(type)) {
+    return NextResponse.json({ error: "Invalid report type" }, { status: 400 });
+  }
+  if (!ISO_DATE_RE.test(dateFrom) || !ISO_DATE_RE.test(dateTo)) {
+    return NextResponse.json({ error: "Invalid date format (YYYY-MM-DD)" }, { status: 400 });
+  }
+  if (dormitoryId) {
+    if (!UUID_RE.test(dormitoryId)) {
+      return NextResponse.json({ error: "Invalid dormitoryId" }, { status: 400 });
+    }
+    if (!ctx.isAdmin && !ctx.assignedDormitoryIds.includes(dormitoryId)) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+  }
+
   const supabase = await createClient();
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Asrama Platform";

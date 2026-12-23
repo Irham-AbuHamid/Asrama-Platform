@@ -19,29 +19,41 @@ export async function POST(request: NextRequest) {
   }
 
   const supabase = await createClient();
-  let path = body.storagePath || "";
-  let fileId = body.fileId || null;
+  const fileId = body.fileId?.trim() || null;
+  const rawPath = body.storagePath?.trim() || "";
 
-  if (fileId) {
-    const { data: meta, error } = await supabase
-      .from("file_metadata")
-      .select("id, storage_path, dormitory_id")
-      .eq("id", fileId)
-      .single();
-
-    if (error || !meta) {
-      return NextResponse.json({ error: "File not found or forbidden" }, { status: 404 });
-    }
-    path = meta.storage_path;
+  if (!fileId && !rawPath) {
+    return NextResponse.json({ error: "Missing fileId or storagePath" }, { status: 400 });
   }
 
-  if (!path) {
-    return NextResponse.json({ error: "Missing fileId or storagePath" }, { status: 400 });
+  if (rawPath && (rawPath.includes("..") || rawPath.startsWith("/"))) {
+    return NextResponse.json({ error: "Invalid storage path" }, { status: 400 });
+  }
+
+  // ALWAYS verify against file_metadata under RLS (prevents arbitrary path enumeration/access)
+  const metaQuery = supabase
+    .from("file_metadata")
+    .select("id, storage_path, dormitory_id, uploaded_by");
+
+  const { data: meta, error: metaErr } = fileId
+    ? await metaQuery.eq("id", fileId).single()
+    : await metaQuery.eq("storage_path", rawPath).single();
+
+  if (metaErr || !meta) {
+    return NextResponse.json({ error: "File not found or forbidden" }, { status: 404 });
+  }
+
+  if (
+    !ctx.isAdmin &&
+    meta.uploaded_by !== ctx.userId &&
+    (!meta.dormitory_id || !ctx.assignedDormitoryIds.includes(meta.dormitory_id))
+  ) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const { data, error } = await supabase.storage
     .from("asrama-private")
-    .createSignedUrl(path, 300);
+    .createSignedUrl(meta.storage_path, 300);
 
   if (error || !data) {
     return NextResponse.json(
@@ -53,9 +65,10 @@ export async function POST(request: NextRequest) {
   await writeAuditLog({
     actorId: ctx.userId,
     actorRole: ctx.profile.role,
+    dormitoryId: meta.dormitory_id,
     action: "file.signed_url.generate",
     entityType: "file_metadata",
-    entityId: fileId ?? path,
+    entityId: meta.id,
   });
 
   return NextResponse.json({ signedUrl: data.signedUrl, expiresInSeconds: 300 });

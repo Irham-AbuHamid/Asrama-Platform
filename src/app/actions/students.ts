@@ -303,19 +303,24 @@ export async function commitStudentImport(input: {
       roomMap.has(r.room_code.trim().toLowerCase())
     ) {
       const roomId = roomMap.get(r.room_code.trim().toLowerCase())!;
-      await admin
+      const { data: existingStay } = await admin
         .from("student_stays")
-        .upsert(
-          {
-            student_id: studentId,
-            dormitory_id: input.dormitoryId,
-            cycle_id: input.cycleId,
-            room_id: roomId,
-            status: "active",
-            created_by: ctx.userId,
-          },
-          { onConflict: "student_id,cycle_id", ignoreDuplicates: true }
-        );
+        .select("id")
+        .eq("student_id", studentId)
+        .eq("cycle_id", input.cycleId)
+        .eq("status", "active")
+        .maybeSingle();
+
+      if (!existingStay) {
+        await admin.from("student_stays").insert({
+          student_id: studentId,
+          dormitory_id: input.dormitoryId,
+          cycle_id: input.cycleId,
+          room_id: roomId,
+          status: "active",
+          created_by: ctx.userId,
+        });
+      }
     }
   }
 

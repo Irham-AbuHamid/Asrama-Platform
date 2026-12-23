@@ -40,7 +40,11 @@ function LoginForm() {
       if (data.mustChangePassword) {
         router.push("/change-password");
       } else {
-        router.push(nextPath.startsWith("/") ? nextPath : "/");
+        const safeNext =
+          nextPath.startsWith("/") && !nextPath.startsWith("//") && !nextPath.includes("://")
+            ? nextPath
+            : "/";
+        router.push(safeNext);
       }
       router.refresh();
     } catch {
