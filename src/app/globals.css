@@ -9,20 +9,215 @@
   --color-brand-700: #1e40af;
   --color-brand-800: #1e3a5f;
   --color-brand-900: #0f2942;
+
+  /* Map custom tokens for Tailwind utilities */
+  --shadow-layer-xs: var(--shadow-xs);
+  --shadow-layer-sm: var(--shadow-sm);
+  --shadow-layer-md: var(--shadow-md);
+  --shadow-layer-lg: var(--shadow-lg);
+  --shadow-layer-xl: var(--shadow-xl);
 }
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  /* Existing Brand Identity (Preserved) */
+  --color-primary: #1e3a5f;
+  --color-primary-hover: #0f2942;
+  --color-primary-accent: #2563eb;
+  --color-primary-accent-hover: #1d4ed8;
+  --color-primary-soft: #eff6ff;
+  --color-sidebar: #0f2942;
+
+  /* Semantic Colors */
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+  --color-danger: #dc2626;
+  --color-neutral: #64748b;
+
+  /* Surfaces (Light Theme) */
+  --surface-page: #f4f6f8;
+  --surface-card: #ffffff;
+  --surface-subtle: #f8fafc;
+  --surface-overlay: #ffffff;
+
+  /* Text & Borders */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --border-default: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  /* Legacy aliases */
+  --background: var(--surface-page);
+  --foreground: var(--text-primary);
+
+  /* Elevation & Shadows */
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.07);
+  --shadow-md: 0 6px 16px rgba(15, 23, 42, 0.1);
+  --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.14);
+  --shadow-xl: 0 20px 48px rgba(15, 23, 42, 0.18);
+  --overlay-backdrop: rgba(15, 23, 42, 0.45);
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Typography */
+  --font-size-xs: 12px;
+  --font-size-sm: 14px;
+  --font-size-base: 16px;
+  --font-size-lg: 18px;
+  --font-size-xl: 20px;
+  --font-size-2xl: 24px;
+  --font-size-3xl: 30px;
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --line-height-tight: 1.25;
+  --line-height-normal: 1.5;
+  --line-height-relaxed: 1.7;
+
+  /* Motion */
+  --duration-fast: 150ms;
+  --duration-normal: 220ms;
+  --duration-slow: 250ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --hover-lift: -2px;
+
+  /* Dormitory & Room Status Badges */
+  --badge-active-bg: #dcfce7;
+  --badge-active-fg: #166534;
+  --badge-inactive-bg: #e2e8f0;
+  --badge-inactive-fg: #475569;
+  --badge-occupied-bg: #ffedd5;
+  --badge-occupied-fg: #9a3412;
+  --badge-vacant-bg: #f1f5f9;
+  --badge-vacant-fg: #475569;
+  --badge-full-bg: #fee2e2;
+  --badge-full-fg: #991b1b;
 }
 
 html,
 body {
-  background-color: var(--background);
-  color: var(--foreground);
+  background-color: var(--surface-page);
+  color: var(--text-primary);
   font-family: var(--font-noto-sans-thai), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  line-height: var(--line-height-normal);
   -webkit-font-smoothing: antialiased;
   overflow-x: hidden;
+}
+
+/* Layered Surface Helpers */
+.surface-card {
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+}
+
+.surface-dashboard {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+  transition:
+    box-shadow var(--duration-normal) var(--ease-standard),
+    transform var(--duration-normal) var(--ease-standard),
+    border-color var(--duration-normal) var(--ease-standard);
+}
+
+.surface-dashboard-hero {
+  background: linear-gradient(135deg, #0f2942 0%, #1e3a5f 55%, #1d4ed8 100%);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-md);
+}
+
+@media (hover: hover) {
+  .interactive-lift:hover {
+    transform: translateY(var(--hover-lift));
+    box-shadow: var(--shadow-md);
+    border-color: var(--border-strong);
+  }
+}
+
+/* Modal & Overlay Animations */
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.modal-backdrop {
+  background-color: var(--overlay-backdrop);
+  animation: modalFadeIn var(--duration-fast) var(--ease-standard);
+}
+
+.modal-panel {
+  background-color: var(--surface-overlay);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-xl);
+  animation: modalScaleIn var(--duration-normal) var(--ease-standard);
+}
+
+/* Subtle button press feedback */
+.btn-press {
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard),
+    color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    transform var(--duration-fast) var(--ease-standard);
+}
+
+.btn-press:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Respect Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .interactive-lift:hover {
+    transform: none !important;
+  }
 }
 
 @media print {

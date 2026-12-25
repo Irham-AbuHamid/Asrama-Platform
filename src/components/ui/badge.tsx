@@ -7,13 +7,29 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "border-slate-200 bg-slate-100 text-slate-700",
-        success: "border-emerald-200 bg-emerald-50 text-emerald-700",
-        warning: "border-amber-200 bg-amber-50 text-amber-800",
-        danger: "border-rose-200 bg-rose-50 text-rose-700",
+        default:
+          "border-[var(--border-default)] bg-[var(--badge-vacant-bg)] text-[var(--badge-vacant-fg)]",
+        success:
+          "border-emerald-200/80 bg-[var(--badge-active-bg)] text-[var(--badge-active-fg)]",
+        warning:
+          "border-orange-200/80 bg-[var(--badge-occupied-bg)] text-[var(--badge-occupied-fg)]",
+        danger:
+          "border-red-200/80 bg-[var(--badge-full-bg)] text-[var(--badge-full-fg)]",
         info: "border-sky-200 bg-sky-50 text-sky-700",
-        muted: "border-slate-200 bg-slate-50 text-slate-500",
-        brand: "border-blue-200 bg-blue-50 text-blue-700",
+        muted:
+          "border-slate-300/80 bg-[var(--badge-inactive-bg)] text-[var(--badge-inactive-fg)]",
+        brand: "border-blue-200 bg-[var(--color-primary-soft)] text-blue-700",
+        /* Explicit Dormitory / Room Status Variants */
+        active:
+          "border-emerald-200/80 bg-[var(--badge-active-bg)] text-[var(--badge-active-fg)]",
+        inactive:
+          "border-slate-300/80 bg-[var(--badge-inactive-bg)] text-[var(--badge-inactive-fg)]",
+        occupied:
+          "border-orange-200/80 bg-[var(--badge-occupied-bg)] text-[var(--badge-occupied-fg)]",
+        vacant:
+          "border-slate-200 bg-[var(--badge-vacant-bg)] text-[var(--badge-vacant-fg)]",
+        full:
+          "border-red-200/80 bg-[var(--badge-full-bg)] text-[var(--badge-full-fg)]",
       },
     },
     defaultVariants: {

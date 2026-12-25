@@ -92,7 +92,7 @@ export function AppShell({
   }
 
   const SidebarContent = (
-    <div className="flex h-full flex-col bg-[#0f2942] text-slate-100">
+    <div className="flex h-full flex-col border-r border-white/10 bg-[var(--color-sidebar)] text-slate-100 shadow-[var(--shadow-md)]">
       {/* Brand */}
       <div className="flex h-16 items-center gap-3 border-b border-white/10 px-5">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/20 text-blue-300 ring-1 ring-blue-400/30">
@@ -131,14 +131,26 @@ export function AppShell({
                   <Link
                     href={item.href}
                     onClick={() => setSidebarOpen(false)}
+                    aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                      "btn-press relative flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60",
                       active
-                        ? "bg-blue-600 text-white shadow-xs"
+                        ? "bg-blue-500/20 text-white ring-1 ring-blue-400/30 shadow-[var(--shadow-xs)]"
                         : "text-slate-200/85 hover:bg-white/10 hover:text-white"
                     )}
                   >
-                    <Icon className="h-4.5 w-4.5 shrink-0" />
+                    {active && (
+                      <span
+                        aria-hidden="true"
+                        className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-blue-400"
+                      />
+                    )}
+                    <Icon
+                      className={cn(
+                        "h-4.5 w-4.5 shrink-0",
+                        active ? "text-blue-300" : "text-slate-300/80"
+                      )}
+                    />
                     <span className="truncate">{item.label}</span>
                     {item.href === "/notifications" && unreadNotifications > 0 && (
                       <span className="ml-auto rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-semibold text-white">
@@ -166,14 +178,26 @@ export function AppShell({
                     <Link
                       href={item.href}
                       onClick={() => setSidebarOpen(false)}
+                      aria-current={active ? "page" : undefined}
                       className={cn(
-                        "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                        "btn-press relative flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/60",
                         active
-                          ? "bg-blue-600 text-white shadow-xs"
+                          ? "bg-blue-500/20 text-white ring-1 ring-blue-400/30 shadow-[var(--shadow-xs)]"
                           : "text-slate-200/85 hover:bg-white/10 hover:text-white"
                       )}
                     >
-                      <Icon className="h-4.5 w-4.5 shrink-0" />
+                      {active && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-blue-400"
+                        />
+                      )}
+                      <Icon
+                        className={cn(
+                          "h-4.5 w-4.5 shrink-0",
+                          active ? "text-blue-300" : "text-slate-300/80"
+                        )}
+                      />
                       <span className="truncate">{item.label}</span>
                     </Link>
                   </li>
@@ -248,7 +272,7 @@ export function AppShell({
   );
 
   return (
-    <div className="flex min-h-screen bg-slate-50">
+    <div className="flex min-h-screen bg-[var(--surface-page)]">
       {/* Desktop Sidebar */}
       <aside className="no-print hidden w-64 shrink-0 lg:fixed lg:inset-y-0 lg:flex lg:flex-col">
         {SidebarContent}
@@ -270,7 +294,7 @@ export function AppShell({
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
         {/* Top Navbar */}
-        <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white/90 px-4 backdrop-blur-sm sm:px-6">
+        <header className="no-print sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-[var(--border-default)] bg-white/95 px-4 shadow-[var(--shadow-xs)] backdrop-blur-sm sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -339,7 +363,7 @@ export function AppShell({
         </header>
 
         {/* Page Content */}
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-5 sm:px-6 sm:py-6 lg:px-8 lg:py-7">
           {children}
         </main>
       </div>

@@ -389,18 +389,18 @@ export function StudentsClient({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
+              <thead className="border-b border-[var(--border-default)] bg-[var(--surface-subtle)] text-xs font-semibold text-slate-600">
                 <tr>
-                  <th className="px-3.5 py-3 whitespace-nowrap">รหัสนักเรียน</th>
-                  <th className="px-3.5 py-3 whitespace-nowrap">ชื่อ–นามสกุล</th>
-                  <th className="px-3.5 py-3 whitespace-nowrap">ชั้นศาสนา</th>
-                  <th className="px-3.5 py-3 whitespace-nowrap">ชั้นสามัญ</th>
-                  <th className="px-3.5 py-3 whitespace-nowrap">หอพัก</th>
-                  <th className="px-3.5 py-3 whitespace-nowrap">ห้องพัก</th>
-                  <th className="px-3.5 py-3 whitespace-nowrap">เบอร์ติดต่อ</th>
-                  <th className="px-3.5 py-3 whitespace-nowrap">ผู้ปกครอง</th>
-                  <th className="px-3.5 py-3 whitespace-nowrap">สถานะ</th>
-                  <th className="px-3.5 py-3 text-right whitespace-nowrap">จัดการ</th>
+                  <th className="px-3 py-3 whitespace-nowrap">รหัสนักเรียน</th>
+                  <th className="px-3 py-3 whitespace-nowrap">ชื่อ–นามสกุล</th>
+                  <th className="px-2.5 py-3 whitespace-nowrap">ชั้นศาสนา</th>
+                  <th className="px-2.5 py-3 whitespace-nowrap">ชั้นสามัญ</th>
+                  <th className="px-2.5 py-3 whitespace-nowrap">หอพัก</th>
+                  <th className="px-2.5 py-3 whitespace-nowrap">ห้องพัก</th>
+                  <th className="px-2.5 py-3 whitespace-nowrap">เบอร์ติดต่อ</th>
+                  <th className="px-2.5 py-3 whitespace-nowrap">ผู้ปกครอง</th>
+                  <th className="px-2.5 py-3 whitespace-nowrap">สถานะ</th>
+                  <th className="px-3 py-3 text-right whitespace-nowrap">จัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -413,11 +413,11 @@ export function StudentsClient({
                     !s.religious_grade && !s.general_grade && Boolean(legacyLabel);
 
                   return (
-                    <tr key={s.id} className="hover:bg-slate-50/70">
-                      <td className="px-3.5 py-3 font-mono text-xs font-medium text-slate-700 whitespace-nowrap">
+                    <tr key={s.id} className="transition-colors hover:bg-slate-50/80">
+                      <td className="px-3 py-2.5 font-mono text-xs font-medium text-slate-700 whitespace-nowrap">
                         {s.student_code}
                       </td>
-                      <td className="px-3.5 py-3">
+                      <td className="px-3 py-2.5">
                         <p className="font-medium text-slate-900 whitespace-nowrap">
                           {s.first_name} {s.last_name}
                         </p>
@@ -430,13 +430,13 @@ export function StudentsClient({
                           </p>
                         )}
                       </td>
-                      <td className="px-3.5 py-3 text-slate-700 whitespace-nowrap">
+                      <td className="px-2.5 py-2.5 text-slate-700 whitespace-nowrap">
                         {s.religious_grade || "-"}
                       </td>
-                      <td className="px-3.5 py-3 text-slate-700 whitespace-nowrap">
+                      <td className="px-2.5 py-2.5 text-slate-700 whitespace-nowrap">
                         {s.general_grade || "-"}
                       </td>
-                      <td className="px-3.5 py-3 whitespace-nowrap">
+                      <td className="px-2.5 py-2.5 whitespace-nowrap">
                         {s.active_stay ? (
                           <div>
                             <p className="text-xs font-semibold text-slate-800">
@@ -450,34 +450,35 @@ export function StudentsClient({
                           <span className="text-xs text-slate-400">ยังไม่ได้จัดห้อง</span>
                         )}
                       </td>
-                      <td className="px-3.5 py-3 whitespace-nowrap">
+                      <td className="px-2.5 py-2.5 whitespace-nowrap">
                         {s.active_stay ? (
                           <Badge variant="brand" className="font-mono">
                             ห้อง {s.active_stay.room_code}
                           </Badge>
                         ) : (
-                          <Badge variant="muted">ยังไม่ได้จัดห้อง</Badge>
+                          <Badge variant="vacant">ยังไม่ได้จัดห้อง</Badge>
                         )}
                       </td>
-                      <td className="px-3.5 py-3 text-slate-600 whitespace-nowrap">
+                      <td className="px-2.5 py-2.5 text-slate-600 whitespace-nowrap">
                         {s.phone || "-"}
                       </td>
-                      <td className="px-3.5 py-3 text-slate-600 whitespace-nowrap">
+                      <td className="px-2.5 py-2.5 text-slate-600 whitespace-nowrap">
                         <p>{s.parent_name || "-"}</p>
                         {s.parent_phone && (
                           <p className="text-xs text-slate-400">{s.parent_phone}</p>
                         )}
                       </td>
-                      <td className="px-3.5 py-3 whitespace-nowrap">
+                      <td className="px-2.5 py-2.5 whitespace-nowrap">
                         <Badge variant={st.variant}>{st.label}</Badge>
                       </td>
-                      <td className="px-3.5 py-3 text-right whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
+                      <td className="px-3 py-2.5 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-0.5">
                           {isAdmin && (
                             <Button
                               type="button"
                               variant="ghost"
                               size="sm"
+                              className="px-2"
                               onClick={() => openEditModal(s)}
                             >
                               <Pencil className="h-3.5 w-3.5" />
@@ -485,9 +486,9 @@ export function StudentsClient({
                             </Button>
                           )}
                           <Link href={`/students/${s.id}`}>
-                            <Button variant="ghost" size="sm">
+                            <Button variant="ghost" size="sm" className="px-2">
                               <Eye className="h-3.5 w-3.5" />
-                              ดูประวัติ
+                              ประวัติ
                             </Button>
                           </Link>
                         </div>

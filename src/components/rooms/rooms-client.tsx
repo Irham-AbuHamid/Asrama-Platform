@@ -608,19 +608,17 @@ export function RoomsClient({
                     <Badge variant="info">{formatDormTypeLabel(dorm.type)}</Badge>
                     {/* Operational Status Badge */}
                     {dorm.is_active ? (
-                      <Badge variant="success">เปิดใช้งาน</Badge>
+                      <Badge variant="active">เปิดใช้งาน</Badge>
                     ) : (
-                      <Badge variant="muted" className="border-slate-300 bg-slate-200 text-slate-700">
-                        ปิดใช้งาน
-                      </Badge>
+                      <Badge variant="inactive">ปิดใช้งาน</Badge>
                     )}
                     {/* Occupancy Badge */}
                     {dormCap > 0 && dormOcc === 0 ? (
-                      <Badge variant="default">ห้องว่าง</Badge>
+                      <Badge variant="vacant">ห้องว่าง</Badge>
                     ) : dormCap > 0 && dormOcc >= dormCap ? (
-                      <Badge variant="danger">เต็ม · ผู้พัก {dormOcc}/{dormCap} คน</Badge>
+                      <Badge variant="full">เต็ม · ผู้พัก {dormOcc}/{dormCap} คน</Badge>
                     ) : dormOcc > 0 ? (
-                      <Badge variant="warning">มีผู้พัก · {dormOcc}/{dormCap} คน</Badge>
+                      <Badge variant="occupied">มีผู้พัก · {dormOcc}/{dormCap} คน</Badge>
                     ) : null}
                   </div>
                   <CardDescription>
@@ -635,8 +633,7 @@ export function RoomsClient({
                       <Button
                         type="button"
                         size="sm"
-                        variant="outline"
-                        className="border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 hover:text-amber-900"
+                        variant="warning"
                         onClick={() =>
                           openLifecycleModal({
                             kind: "deactivate",
@@ -745,22 +742,17 @@ export function RoomsClient({
                             {/* Badges: Operational Status + Occupancy Status */}
                             <div className="mt-2 flex flex-wrap items-center gap-1.5">
                               {room.is_active ? (
-                                <Badge variant="success">เปิดใช้งาน</Badge>
+                                <Badge variant="active">เปิดใช้งาน</Badge>
                               ) : (
-                                <Badge
-                                  variant="muted"
-                                  className="border-slate-300 bg-slate-200 text-slate-700"
-                                >
-                                  ปิดใช้งาน
-                                </Badge>
+                                <Badge variant="inactive">ปิดใช้งาน</Badge>
                               )}
 
                               {occ === 0 ? (
-                                <Badge variant="default">ห้องว่าง · 0/{room.capacity} คน</Badge>
+                                <Badge variant="vacant">ห้องว่าง · 0/{room.capacity} คน</Badge>
                               ) : isFull ? (
-                                <Badge variant="danger">เต็ม · ผู้พัก {occ}/{room.capacity} คน</Badge>
+                                <Badge variant="full">เต็ม · ผู้พัก {occ}/{room.capacity} คน</Badge>
                               ) : (
-                                <Badge variant="warning">
+                                <Badge variant="occupied">
                                   มีผู้พัก · ผู้พัก {occ}/{room.capacity} คน
                                 </Badge>
                               )}
@@ -824,8 +816,8 @@ export function RoomsClient({
                                   <Button
                                     type="button"
                                     size="sm"
-                                    variant="outline"
-                                    className="h-7 px-2 text-xs border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                                    variant="warning"
+                                    className="h-7 px-2 text-xs"
                                     onClick={() =>
                                       openLifecycleModal({
                                         kind: "deactivate",
