@@ -34,7 +34,9 @@ export default async function AttendancePage({
     cycles?.find((c) => c.status === "active") ?? cycles?.[0] ?? null;
 
   const selectedDormId =
-    params.dormitoryId || dormitories?.[0]?.id || "";
+    params.dormitoryId && dormitories?.some((d) => d.id === params.dormitoryId)
+      ? params.dormitoryId
+      : dormitories?.[0]?.id || "";
 
   const { data: rooms } = selectedDormId
     ? await supabase
@@ -70,7 +72,7 @@ export default async function AttendancePage({
       supabase
         .from("student_stays")
         .select(
-          "id, student_id, students(id, student_code, first_name, last_name, nickname, grade_level, classroom)"
+          "id, student_id, students(id, student_code, first_name, last_name, nickname, religious_grade, general_grade, grade_level, classroom)"
         )
         .eq("dormitory_id", selectedDormId)
         .eq("room_id", selectedRoomId)
@@ -138,7 +140,15 @@ export default async function AttendancePage({
         student_code: stu?.student_code ?? "-",
         full_name: stu ? `${stu.first_name} ${stu.last_name}`.trim() : "-",
         nickname: stu?.nickname ?? null,
-        classroom: [stu?.grade_level, stu?.classroom].filter(Boolean).join("/") || null,
+        classroom:
+          [
+            stu?.religious_grade ? `ศาสนา ${stu.religious_grade}` : null,
+            stu?.general_grade ? `สามัญ ${stu.general_grade}` : null,
+          ]
+            .filter(Boolean)
+            .join(" · ") ||
+          [stu?.grade_level, stu?.classroom].filter(Boolean).join("/") ||
+          null,
         existing_status: existing?.status ?? null,
         existing_reason: existing?.reason ?? "",
         has_approved_leave: leaveSet.has(s.student_id),

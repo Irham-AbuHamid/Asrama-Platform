@@ -71,6 +71,8 @@ export interface Student {
   first_name: string;
   last_name: string;
   nickname: string | null;
+  religious_grade: string | null;
+  general_grade: string | null;
   grade_level: string | null;
   classroom: string | null;
   phone: string | null;
@@ -80,6 +82,19 @@ export interface Student {
   medical_notes: string | null;
   status: StudentStatus;
   created_at: string;
+}
+
+export interface StudentWithStay extends Student {
+  active_stay: {
+    stay_id: string;
+    dormitory_id: string;
+    dormitory_code: string;
+    dormitory_name: string;
+    room_id: string;
+    room_code: string;
+    cycle_id: string;
+    start_date: string;
+  } | null;
 }
 
 export interface AuthContext {

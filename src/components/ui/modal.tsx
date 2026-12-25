@@ -34,7 +34,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
+      className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -44,21 +44,21 @@ export function Modal({
     >
       <div
         className={cn(
-          "relative flex max-h-[90vh] w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl",
+          "modal-panel relative flex max-h-[90vh] w-full flex-col overflow-hidden",
           maxWidthClass
         )}
       >
-        <div className="flex items-start justify-between border-b border-slate-100 px-5 py-4">
-          <div>
-            <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+        <div className="flex items-start justify-between gap-3 border-b border-[var(--border-default)] bg-[var(--surface-subtle)]/70 px-5 py-4">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-[var(--text-primary)]">{title}</h2>
             {description && (
-              <p className="mt-0.5 text-sm text-slate-500">{description}</p>
+              <p className="mt-0.5 text-sm text-[var(--text-muted)]">{description}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+            className="btn-press rounded-lg p-1.5 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40"
             aria-label="ปิดหน้าต่าง"
           >
             <X className="h-4 w-4" />

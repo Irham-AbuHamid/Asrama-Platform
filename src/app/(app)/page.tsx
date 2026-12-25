@@ -130,60 +130,51 @@ export default async function DashboardPage() {
         }
       />
 
-      {/* Attendance Window Banner */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+      {/* Attendance Window Hero Banner (Dashboard Layered Accent) */}
+      <div className="surface-dashboard-hero flex flex-col gap-4 p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div className="flex items-start gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-blue-100 ring-1 ring-white/25 shadow-[var(--shadow-xs)]">
             <Clock className="h-5 w-5" />
           </div>
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-sm font-semibold text-slate-900">
+              <p className="text-base font-semibold text-white">
                 รอบเช็คชื่อกลางคืน (Asia/Bangkok)
               </p>
-              <Badge
-                variant={
-                  windowInfo.tone === "success"
-                    ? "success"
-                    : windowInfo.tone === "warning"
-                    ? "warning"
-                    : windowInfo.tone === "danger"
-                    ? "danger"
-                    : "muted"
-                }
-              >
+              <span className="inline-flex items-center rounded-full border border-white/25 bg-white/15 px-2.5 py-0.5 text-xs font-medium text-white">
                 {windowInfo.label}
-              </Badge>
+              </span>
             </div>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-1 text-xs leading-relaxed text-blue-100/90">
               {windowInfo.description}
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-3 text-right">
-          <div>
-            <p className="text-xs text-slate-500">ความคืบหน้าวันนี้</p>
-            <p className="text-sm font-bold text-slate-900">
+        <div className="flex items-center justify-between gap-4 rounded-2xl bg-white/10 px-4 py-3 ring-1 ring-white/20 sm:justify-end">
+          <div className="sm:text-right">
+            <p className="text-xs text-blue-100/85">ความคืบหน้าวันนี้</p>
+            <p className="text-base font-bold tabular-nums text-white">
               {checkedTotal} / {expectedTotal} คน ({checkRate}%)
             </p>
           </div>
-          <div className="h-2.5 w-24 overflow-hidden rounded-full bg-slate-100">
+          <div className="h-2.5 w-24 shrink-0 overflow-hidden rounded-full bg-white/20">
             <div
-              className="h-full rounded-full bg-blue-600 transition-all"
+              className="h-full rounded-full bg-emerald-400 transition-all duration-300"
               style={{ width: `${Math.min(100, checkRate)}%` }}
             />
           </div>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* KPI Cards (Interactive Layered Cards) */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6">
         <StatCard
           title="นักเรียนที่พักอยู่"
           value={totalStudents ?? 0}
           subtitle={`พักอาศัยในรอบปัจจุบัน ${expectedTotal} คน`}
           icon={<Users className="h-5 w-5" />}
           tone="info"
+          href="/students"
         />
         <StatCard
           title="อยู่หอพักคืนนี้"
@@ -191,6 +182,7 @@ export default async function DashboardPage() {
           subtitle={`มาสาย ${counts.late} · ลา/ป่วย ${counts.leave + counts.sick}`}
           icon={<CheckCircle2 className="h-5 w-5" />}
           tone="success"
+          href="/attendance"
         />
         <StatCard
           title="ขาดเช็คชื่อคืนนี้"
@@ -198,6 +190,7 @@ export default async function DashboardPage() {
           subtitle={`เช็คแล้ว ${checkedTotal} จาก ${expectedTotal} คน`}
           icon={<AlertTriangle className="h-5 w-5" />}
           tone={counts.absent > 0 ? "danger" : "default"}
+          href="/attendance"
         />
         <StatCard
           title="ใบลารออนุมัติ"
@@ -205,13 +198,14 @@ export default async function DashboardPage() {
           subtitle={`จำนวนห้องพักทั้งหมด ${totalRooms ?? 0} ห้อง`}
           icon={<CalendarClock className="h-5 w-5" />}
           tone={(pendingLeaves ?? 0) > 0 ? "warning" : "default"}
+          href="/leaves?status=pending"
         />
       </div>
 
       {/* Middle Grid */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3 lg:gap-6">
         {/* Recent Leaves */}
-        <Card className="lg:col-span-2">
+        <Card elevated className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between">
             <div>
               <CardTitle>รายการแจ้งลาล่าสุด</CardTitle>
@@ -269,8 +263,8 @@ export default async function DashboardPage() {
         </Card>
 
         {/* Dormitories & System Status */}
-        <div className="space-y-6">
-          <Card>
+        <div className="space-y-4 lg:space-y-6">
+          <Card elevated>
             <CardHeader>
               <CardTitle>หอพักในความดูแล</CardTitle>
               <CardDescription>
@@ -292,7 +286,7 @@ export default async function DashboardPage() {
                   <Link
                     key={d.id}
                     href={`/attendance?dormitoryId=${d.id}`}
-                    className="flex items-center justify-between rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2.5 transition-colors hover:border-blue-200 hover:bg-blue-50/40"
+                    className="btn-press flex items-center justify-between rounded-xl border border-[var(--border-default)] bg-white px-3.5 py-2.5 shadow-[var(--shadow-xs)] hover:border-blue-300 hover:bg-[var(--color-primary-soft)]/60"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Building2 className="h-4 w-4 shrink-0 text-slate-500" />
@@ -313,7 +307,7 @@ export default async function DashboardPage() {
           </Card>
 
           {ctx.isAdmin && (
-            <Card>
+            <Card elevated>
               <CardHeader>
                 <CardTitle>สถานะผู้ดูแลระบบ</CardTitle>
               </CardHeader>

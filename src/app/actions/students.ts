@@ -24,13 +24,13 @@ export async function createOrUpdateStudent(
   const d = parsed.data;
   const supabase = await createClient();
 
-  const payload = {
+  const payload: Record<string, unknown> = {
     student_code: d.student_code,
     first_name: d.first_name,
     last_name: d.last_name,
     nickname: d.nickname || null,
-    grade_level: d.grade_level || null,
-    classroom: d.classroom || null,
+    religious_grade: d.religious_grade || null,
+    general_grade: d.general_grade || null,
     phone: d.phone || null,
     parent_name: d.parent_name || null,
     parent_phone: d.parent_phone || null,
@@ -39,6 +39,14 @@ export async function createOrUpdateStudent(
     status: d.status,
     updated_by: ctx.userId,
   };
+
+  // Preserve legacy grade_level / classroom on update unless explicitly provided
+  if ("grade_level" in raw) {
+    payload.grade_level = d.grade_level || null;
+  }
+  if ("classroom" in raw) {
+    payload.classroom = d.classroom || null;
+  }
 
   if (studentId) {
     const { error } = await supabase
@@ -77,16 +85,18 @@ export async function createOrUpdateStudent(
     return { ok: false, error: error?.message ?? "ไม่สามารถเพิ่มนักเรียนได้" };
   }
 
-  // Optional initial stay assignment
+  // Optional initial stay assignment (validated atomically via RPC)
+  let stayWarning: string | undefined;
   if (d.dormitory_id && d.room_id && d.cycle_id) {
-    await supabase.from("student_stays").insert({
-      student_id: created.id,
-      dormitory_id: d.dormitory_id,
-      room_id: d.room_id,
-      cycle_id: d.cycle_id,
-      status: "active",
-      created_by: ctx.userId,
+    const { error: stayErr } = await supabase.rpc("assign_students_to_room", {
+      p_student_ids: [created.id],
+      p_dormitory_id: d.dormitory_id,
+      p_room_id: d.room_id,
+      p_cycle_id: d.cycle_id,
     });
+    if (stayErr) {
+      stayWarning = `เพิ่มนักเรียนสำเร็จ แต่จัดห้องไม่สำเร็จ: ${stayErr.message}`;
+    }
   }
 
   await writeAuditLog({
@@ -100,8 +110,10 @@ export async function createOrUpdateStudent(
   });
 
   revalidatePath("/students");
+  revalidatePath("/rooms");
+  revalidatePath("/attendance");
   revalidatePath("/");
-  return { ok: true, id: created.id };
+  return { ok: true, id: created.id, error: stayWarning };
 }
 
 export async function assignStudentStay(input: {
@@ -169,6 +181,8 @@ export async function commitStudentImport(input: {
     first_name: string;
     last_name: string;
     nickname?: string;
+    religious_grade?: string;
+    general_grade?: string;
     grade_level?: string;
     classroom?: string;
     phone?: string;
@@ -250,8 +264,10 @@ export async function commitStudentImport(input: {
           first_name: r.first_name.trim(),
           last_name: r.last_name.trim(),
           nickname: r.nickname?.trim() || null,
-          grade_level: r.grade_level?.trim() || null,
-          classroom: r.classroom?.trim() || null,
+          ...(r.religious_grade !== undefined ? { religious_grade: r.religious_grade?.trim() || null } : {}),
+          ...(r.general_grade !== undefined ? { general_grade: r.general_grade?.trim() || null } : {}),
+          ...(r.grade_level ? { grade_level: r.grade_level.trim() } : {}),
+          ...(r.classroom ? { classroom: r.classroom.trim() } : {}),
           phone: r.phone?.trim() || null,
           parent_name: r.parent_name?.trim() || null,
           parent_phone: r.parent_phone?.trim() || null,
@@ -271,6 +287,8 @@ export async function commitStudentImport(input: {
           first_name: r.first_name.trim(),
           last_name: r.last_name.trim(),
           nickname: r.nickname?.trim() || null,
+          religious_grade: r.religious_grade?.trim() || null,
+          general_grade: r.general_grade?.trim() || null,
           grade_level: r.grade_level?.trim() || null,
           classroom: r.classroom?.trim() || null,
           phone: r.phone?.trim() || null,
@@ -303,19 +321,24 @@ export async function commitStudentImport(input: {
       roomMap.has(r.room_code.trim().toLowerCase())
     ) {
       const roomId = roomMap.get(r.room_code.trim().toLowerCase())!;
-      await admin
+      const { data: existingStay } = await admin
         .from("student_stays")
-        .upsert(
-          {
-            student_id: studentId,
-            dormitory_id: input.dormitoryId,
-            cycle_id: input.cycleId,
-            room_id: roomId,
-            status: "active",
-            created_by: ctx.userId,
-          },
-          { onConflict: "student_id,cycle_id", ignoreDuplicates: true }
-        );
+        .select("id")
+        .eq("student_id", studentId)
+        .eq("cycle_id", input.cycleId)
+        .eq("status", "active")
+        .maybeSingle();
+
+      if (!existingStay) {
+        await admin.from("student_stays").insert({
+          student_id: studentId,
+          dormitory_id: input.dormitoryId,
+          cycle_id: input.cycleId,
+          room_id: roomId,
+          status: "active",
+          created_by: ctx.userId,
+        });
+      }
     }
   }
 

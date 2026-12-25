@@ -316,11 +316,14 @@ export function AttendanceBoard({
             onChange={(e) => navigate({ roomId: e.target.value })}
           >
             {rooms.length === 0 && <option value="">ไม่มีห้องพัก</option>}
-            {rooms.map((r) => (
-              <option key={r.id} value={r.id}>
-                ห้อง {r.code} {r.zone ? `(${r.zone})` : ""}
-              </option>
-            ))}
+            {rooms.map((r) => {
+              const dormCode = dormitories.find((d) => d.id === selectedDormId)?.code;
+              return (
+                <option key={r.id} value={r.id}>
+                  {dormCode ? `${dormCode} / ` : ""}ห้อง {r.code} {r.zone ? `(${r.zone})` : ""}
+                </option>
+              );
+            })}
           </Select>
         </div>
         <div>
