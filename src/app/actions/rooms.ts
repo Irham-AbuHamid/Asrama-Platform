@@ -30,7 +30,12 @@ export async function createDormitory(
     .select("id")
     .single();
 
-  if (error) return { ok: false, error: error.message };
+  if (error) {
+    if (error.code === "23505") {
+      return { ok: false, error: `รหัสหอพัก ${parsed.data.code} มีอยู่ในระบบแล้ว` };
+    }
+    return { ok: false, error: error.message };
+  }
 
   await writeAuditLog({
     actorId: ctx.userId,
@@ -43,6 +48,127 @@ export async function createDormitory(
   });
 
   revalidatePath("/rooms");
+  revalidatePath("/students");
+  revalidatePath("/attendance");
+  revalidatePath("/leaves");
+  revalidatePath("/reports");
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function updateDormitory(
+  id: string,
+  raw: Record<string, unknown>
+): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await requireAdmin();
+  const parsed = dormitorySchema.omit({ is_active: true }).safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "ข้อมูลหอพักไม่ถูกต้อง" };
+  }
+
+  const supabase = await createClient();
+  const { data: before } = await supabase
+    .from("dormitories")
+    .select("code, name, description, type")
+    .eq("id", id)
+    .maybeSingle();
+
+  const { error } = await supabase
+    .from("dormitories")
+    .update(parsed.data)
+    .eq("id", id);
+
+  if (error) {
+    if (error.code === "23505") {
+      return { ok: false, error: `รหัสหอพัก ${parsed.data.code} มีอยู่ในระบบแล้ว` };
+    }
+    return { ok: false, error: error.message };
+  }
+
+  await writeAuditLog({
+    actorId: ctx.userId,
+    actorRole: ctx.profile.role,
+    dormitoryId: id,
+    action: "dormitory.update",
+    entityType: "dormitories",
+    entityId: id,
+    beforeData: before ?? undefined,
+    afterData: parsed.data,
+  });
+
+  revalidatePath("/rooms");
+  revalidatePath("/students");
+  revalidatePath("/attendance");
+  revalidatePath("/leaves");
+  revalidatePath("/reports");
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function updateRoom(
+  id: string,
+  raw: Record<string, unknown>
+): Promise<{ ok: boolean; error?: string }> {
+  const ctx = await requireAdmin();
+  const parsed = roomSchema.omit({ is_active: true }).safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "ข้อมูลห้องพักไม่ถูกต้อง" };
+  }
+
+  const supabase = await createClient();
+  const { data: before } = await supabase
+    .from("rooms")
+    .select("dormitory_id, code, name, zone, floor, capacity")
+    .eq("id", id)
+    .maybeSingle();
+
+  const { count: currentOcc } = await supabase
+    .from("student_stays")
+    .select("id", { head: true, count: "exact" })
+    .eq("room_id", id)
+    .eq("status", "active");
+
+  if ((currentOcc ?? 0) > parsed.data.capacity) {
+    return {
+      ok: false,
+      error: `ไม่สามารถลดความจุต่ำกว่าผู้พักปัจจุบัน (${currentOcc} คน) ได้`,
+    };
+  }
+
+  const { error } = await supabase
+    .from("rooms")
+    .update({
+      code: parsed.data.code,
+      name: parsed.data.name,
+      zone: parsed.data.zone,
+      floor: parsed.data.floor,
+      capacity: parsed.data.capacity,
+    })
+    .eq("id", id);
+
+  if (error) {
+    if (error.code === "23505") {
+      return { ok: false, error: `รหัสห้อง ${parsed.data.code} มีอยู่ในหอพักนี้แล้ว` };
+    }
+    return { ok: false, error: error.message };
+  }
+
+  await writeAuditLog({
+    actorId: ctx.userId,
+    actorRole: ctx.profile.role,
+    dormitoryId: before?.dormitory_id ?? parsed.data.dormitory_id,
+    action: "room.update",
+    entityType: "rooms",
+    entityId: id,
+    beforeData: before ?? undefined,
+    afterData: parsed.data,
+  });
+
+  revalidatePath("/rooms");
+  revalidatePath("/students");
+  revalidatePath("/attendance");
+  revalidatePath("/leaves");
+  revalidatePath("/reports");
   revalidatePath("/");
   return { ok: true };
 }

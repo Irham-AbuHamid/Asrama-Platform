@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   DoorOpen,
   Loader2,
+  Pencil,
   Plus,
   Power,
   PowerOff,
@@ -28,6 +29,8 @@ import {
   toggleDormitoryActive,
   toggleRoomActive,
   transferStudentRoom,
+  updateDormitory,
+  updateRoom,
 } from "@/app/actions/rooms";
 import { formatThaiDate, getBangkokDateISO } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
@@ -88,6 +91,11 @@ type LifecycleAction =
       code: string;
       name: string;
       dormName?: string;
+      blockedReason?: string;
+      isActive?: boolean;
+      activeOccupancy?: number;
+      roomCount?: number;
+      activeRoomCount?: number;
     };
 
 function formatDormTypeLabel(type: Dormitory["type"]): string {
@@ -139,6 +147,8 @@ export function RoomsClient({
   // Modals
   const [dormModal, setDormModal] = React.useState(false);
   const [roomModal, setRoomModal] = React.useState(false);
+  const [editingDorm, setEditingDorm] = React.useState<Dormitory | null>(null);
+  const [editingRoom, setEditingRoom] = React.useState<Room | null>(null);
   const [cycleModal, setCycleModal] = React.useState(false);
   const [assignModal, setAssignModal] = React.useState(false);
   const [transferModal, setTransferModal] = React.useState(false);
@@ -629,6 +639,25 @@ export function RoomsClient({
 
                 {isAdmin && (
                   <div className="flex flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setError(null);
+                        setEditingDorm(dorm);
+                        setDormForm({
+                          code: dorm.code,
+                          name: dorm.name,
+                          description: dorm.description ?? "",
+                          type: dorm.type,
+                        });
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      แก้ไข
+                    </Button>
+
                     {dorm.is_active ? (
                       <Button
                         type="button"
@@ -671,29 +700,38 @@ export function RoomsClient({
                       </Button>
                     )}
 
-                    {canDeleteDorm && (
-                      <>
-                        <span className="hidden h-5 w-px bg-slate-300 sm:inline-block" aria-hidden="true" />
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 hover:text-rose-800"
-                          onClick={() =>
-                            openLifecycleModal({
-                              kind: "delete",
-                              target: "dormitory",
-                              id: dorm.id,
-                              code: dorm.code,
-                              name: dorm.name,
-                            })
-                          }
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          ลบถาวร
-                        </Button>
-                      </>
-                    )}
+                    <span className="hidden h-5 w-px bg-slate-300 sm:inline-block" aria-hidden="true" />
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className={cn(
+                        "border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100 hover:text-rose-800",
+                        !canDeleteDorm && "opacity-75"
+                      )}
+                      onClick={() =>
+                        openLifecycleModal({
+                          kind: "delete",
+                          target: "dormitory",
+                          id: dorm.id,
+                          code: dorm.code,
+                          name: dorm.name,
+                          isActive: dorm.is_active,
+                          activeOccupancy: dormOcc,
+                          roomCount: dormRooms.length,
+                          activeRoomCount,
+                          blockedReason:
+                            dormRooms.length > 0
+                              ? `หอพักนี้ยังมีห้องพักภายใน ${dormRooms.length} ห้อง กรุณาลบหรือย้ายห้องพักออกก่อนลบหอพัก`
+                              : dormRefCount > 0
+                              ? `หอพักนี้มีประวัติหรือข้อมูลอ้างอิงในระบบ ${dormRefCount} รายการ จึงไม่สามารถลบถาวรได้ แนะนำให้ปิดใช้งานแทน`
+                              : undefined,
+                        })
+                      }
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      ลบถาวร
+                    </Button>
                   </div>
                 )}
               </CardHeader>
@@ -812,6 +850,28 @@ export function RoomsClient({
                                   </Button>
                                 )}
 
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-7 px-2 text-xs"
+                                  onClick={() => {
+                                    setError(null);
+                                    setEditingRoom(room);
+                                    setRoomForm({
+                                      dormitory_id: room.dormitory_id,
+                                      code: room.code,
+                                      name: room.name ?? "",
+                                      zone: room.zone ?? "",
+                                      floor: room.floor !== null ? String(room.floor) : "",
+                                      capacity: String(room.capacity),
+                                    });
+                                  }}
+                                >
+                                  <Pencil className="h-3 w-3" />
+                                  แก้ไข
+                                </Button>
+
                                 {room.is_active ? (
                                   <Button
                                     type="button"
@@ -856,29 +916,35 @@ export function RoomsClient({
                                 )}
                               </div>
 
-                              {canDeleteRoom && (
-                                <div className="flex items-center gap-1.5 border-l border-slate-200 pl-2">
-                                  <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    className="h-7 px-2 text-xs border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100"
-                                    onClick={() =>
-                                      openLifecycleModal({
-                                        kind: "delete",
-                                        target: "room",
-                                        id: room.id,
-                                        code: room.code,
-                                        name: room.name || `ห้อง ${room.code}`,
-                                        dormName: `${dorm.name} (${dorm.code})`,
-                                      })
-                                    }
-                                  >
-                                    <Trash2 className="h-3 w-3" />
-                                    ลบถาวร
-                                  </Button>
-                                </div>
-                              )}
+                              <div className="flex items-center gap-1.5 border-l border-slate-200 pl-2">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  className={cn(
+                                    "h-7 px-2 text-xs border-rose-300 bg-rose-50 text-rose-700 hover:bg-rose-100",
+                                    !canDeleteRoom && "opacity-75"
+                                  )}
+                                  onClick={() =>
+                                    openLifecycleModal({
+                                      kind: "delete",
+                                      target: "room",
+                                      id: room.id,
+                                      code: room.code,
+                                      name: room.name || `ห้อง ${room.code}`,
+                                      dormName: `${dorm.name} (${dorm.code})`,
+                                      isActive: room.is_active,
+                                      activeOccupancy: occ,
+                                      blockedReason: !canDeleteRoom
+                                        ? `ห้อง ${dorm.code}/${room.code} เคยถูกใช้งานหรือมีประวัติอ้างอิงอยู่ ${roomRefCounts[room.id]} รายการ จึงไม่สามารถลบถาวรได้ แนะนำให้ปิดใช้งานแทน`
+                                        : undefined,
+                                    })
+                                  }
+                                >
+                                  <Trash2 className="h-3 w-3" />
+                                  ลบถาวร
+                                </Button>
+                              </div>
                             </div>
                           )}
                         </div>
@@ -1627,50 +1693,251 @@ export function RoomsClient({
 
             {lifecycle.kind === "delete" && (
               <>
-                <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800 flex items-start gap-2">
-                  <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
-                  <div>
-                    <p className="font-semibold">คำเตือน: ลบแล้วไม่สามารถกู้คืนผ่านหน้าเว็บได้</p>
-                    <p className="mt-0.5 text-xs">
-                      ระบบจะตรวจสอบเงื่อนไขซ้ำอีกครั้งก่อนลบจริง และจะบันทึกผู้ดำเนินการ เวลา และเหตุผลใน Audit Log
-                    </p>
-                  </div>
-                </div>
-                <div className="space-y-1">
-                  <Label>
-                    พิมพ์รหัส <span className="font-mono font-bold">{lifecycle.code}</span> เพื่อยืนยัน *
-                  </Label>
-                  <Input
-                    required
-                    placeholder={`พิมพ์ ${lifecycle.code}`}
-                    value={confirmCodeInput}
-                    onChange={(e) => setConfirmCodeInput(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label>เหตุผลในการลบ (ถ้ามี)</Label>
-                  <Input
-                    placeholder="เช่น สร้างรายการซ้ำโดยไม่ตั้งใจ"
-                    value={lifecycleReason}
-                    onChange={(e) => setLifecycleReason(e.target.value)}
-                  />
-                </div>
-                <div className="flex justify-end gap-2 pt-2">
-                  <Button type="button" variant="outline" onClick={closeLifecycleModal}>
-                    ยกเลิก
-                  </Button>
-                  <Button
-                    type="submit"
-                    variant="destructive"
-                    disabled={saving || confirmCodeInput.trim() !== lifecycle.code}
-                  >
-                    {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-                    <Trash2 className="h-4 w-4" />
-                    ยืนยันลบถาวร
-                  </Button>
-                </div>
+                {lifecycle.blockedReason ? (
+                  <>
+                    <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 flex items-start gap-2">
+                      <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0 text-amber-700" />
+                      <div>
+                        <p className="font-semibold">ไม่สามารถลบถาวรได้ในขณะนี้</p>
+                        <p className="mt-0.5 text-xs">{lifecycle.blockedReason}</p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap justify-end gap-2 pt-2">
+                      <Button type="button" variant="outline" onClick={closeLifecycleModal}>
+                        ยกเลิก
+                      </Button>
+                      {lifecycle.isActive && (lifecycle.activeOccupancy ?? 0) === 0 && (
+                        <Button
+                          type="button"
+                          variant="warning"
+                          onClick={() =>
+                            openLifecycleModal({
+                              kind: "deactivate",
+                              target: lifecycle.target,
+                              id: lifecycle.id,
+                              code: lifecycle.code,
+                              name: lifecycle.name,
+                              dormName: lifecycle.dormName,
+                              activeOccupancy: lifecycle.activeOccupancy ?? 0,
+                              roomCount: lifecycle.roomCount,
+                              activeRoomCount: lifecycle.activeRoomCount,
+                            })
+                          }
+                        >
+                          <PowerOff className="h-4 w-4" />
+                          เปลี่ยนเป็นปิดใช้งานแทน
+                        </Button>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="rounded-xl border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800 flex items-start gap-2">
+                      <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                      <div>
+                        <p className="font-semibold">คำเตือน: ลบแล้วไม่สามารถกู้คืนผ่านหน้าเว็บได้</p>
+                        <p className="mt-0.5 text-xs">
+                          ระบบจะตรวจสอบเงื่อนไขซ้ำอีกครั้งก่อนลบจริง และจะบันทึกผู้ดำเนินการ เวลา และเหตุผลใน Audit Log (ไม่ลบหรือแก้ไขประวัติเดิม)
+                        </p>
+                      </div>
+                    </div>
+                    <div className="space-y-1">
+                      <Label>
+                        พิมพ์รหัส <span className="font-mono font-bold">{lifecycle.code}</span> เพื่อยืนยัน *
+                      </Label>
+                      <Input
+                        required
+                        placeholder={`พิมพ์ ${lifecycle.code}`}
+                        value={confirmCodeInput}
+                        onChange={(e) => setConfirmCodeInput(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label>เหตุผลในการลบ (ถ้ามี)</Label>
+                      <Input
+                        placeholder="เช่น สร้างรายการซ้ำโดยไม่ตั้งใจ"
+                        value={lifecycleReason}
+                        onChange={(e) => setLifecycleReason(e.target.value)}
+                      />
+                    </div>
+                    <div className="flex justify-end gap-2 pt-2">
+                      <Button type="button" variant="outline" onClick={closeLifecycleModal}>
+                        ยกเลิก
+                      </Button>
+                      <Button
+                        type="submit"
+                        variant="destructive"
+                        disabled={saving || confirmCodeInput.trim() !== lifecycle.code}
+                      >
+                        {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                        <Trash2 className="h-4 w-4" />
+                        ยืนยันลบถาวร
+                      </Button>
+                    </div>
+                  </>
+                )}
               </>
             )}
+          </form>
+        )}
+      </Modal>
+
+      {/* Edit Dormitory Modal */}
+      <Modal
+        open={editingDorm !== null}
+        onClose={() => setEditingDorm(null)}
+        title="แก้ไขข้อมูลหอพัก"
+      >
+        {editingDorm && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitAction(
+                () => updateDormitory(editingDorm.id, dormForm),
+                `แก้ไขข้อมูลหอพัก ${dormForm.code} เรียบร้อยแล้ว`,
+                () => setEditingDorm(null)
+              );
+            }}
+            className="space-y-4"
+          >
+            {error && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                {error}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>รหัสหอพัก *</Label>
+                <Input
+                  required
+                  value={dormForm.code}
+                  onChange={(e) => setDormForm({ ...dormForm, code: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>ประเภทหอพัก *</Label>
+                <Select
+                  value={dormForm.type}
+                  onChange={(e) =>
+                    setDormForm({
+                      ...dormForm,
+                      type: e.target.value as "male" | "female" | "mixed",
+                    })
+                  }
+                >
+                  <option value="male">หอพักชาย</option>
+                  <option value="female">หอพักหญิง</option>
+                  <option value="mixed">หอพักรวม</option>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label>ชื่อหอพัก *</Label>
+              <Input
+                required
+                value={dormForm.name}
+                onChange={(e) => setDormForm({ ...dormForm, name: e.target.value })}
+              />
+            </div>
+            <div className="space-y-1">
+              <Label>รายละเอียด</Label>
+              <Input
+                value={dormForm.description}
+                onChange={(e) => setDormForm({ ...dormForm, description: e.target.value })}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setEditingDorm(null)}>
+                ยกเลิก
+              </Button>
+              <Button type="submit" variant="primary" disabled={saving}>
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                บันทึกการแก้ไข
+              </Button>
+            </div>
+          </form>
+        )}
+      </Modal>
+
+      {/* Edit Room Modal */}
+      <Modal
+        open={editingRoom !== null}
+        onClose={() => setEditingRoom(null)}
+        title="แก้ไขข้อมูลห้องพัก"
+      >
+        {editingRoom && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              submitAction(
+                () =>
+                  updateRoom(editingRoom.id, {
+                    ...roomForm,
+                    floor: roomForm.floor !== "" ? Number(roomForm.floor) : null,
+                    capacity: Number(roomForm.capacity) || 1,
+                  }),
+                `แก้ไขข้อมูลห้อง ${roomForm.code} เรียบร้อยแล้ว`,
+                () => setEditingRoom(null)
+              );
+            }}
+            className="space-y-4"
+          >
+            {error && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                {error}
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label>รหัสห้อง *</Label>
+                <Input
+                  required
+                  value={roomForm.code}
+                  onChange={(e) => setRoomForm({ ...roomForm, code: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>โซน / ปีก</Label>
+                <Input
+                  value={roomForm.zone}
+                  onChange={(e) => setRoomForm({ ...roomForm, zone: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>ชั้น</Label>
+                <Input
+                  type="number"
+                  value={roomForm.floor}
+                  onChange={(e) => setRoomForm({ ...roomForm, floor: e.target.value })}
+                />
+              </div>
+              <div className="space-y-1">
+                <Label>ความจุ (คน) *</Label>
+                <Input
+                  type="number"
+                  min={Math.max(1, occupancyByRoom[editingRoom.id] || 0)}
+                  required
+                  value={roomForm.capacity}
+                  onChange={(e) => setRoomForm({ ...roomForm, capacity: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label>ชื่อห้อง (ถ้ามี)</Label>
+              <Input
+                value={roomForm.name}
+                onChange={(e) => setRoomForm({ ...roomForm, name: e.target.value })}
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setEditingRoom(null)}>
+                ยกเลิก
+              </Button>
+              <Button type="submit" variant="primary" disabled={saving}>
+                {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+                บันทึกการแก้ไข
+              </Button>
+            </div>
           </form>
         )}
       </Modal>
