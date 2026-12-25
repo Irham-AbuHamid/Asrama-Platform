@@ -155,33 +155,66 @@ export async function GET(request: NextRequest) {
       { header: "รหัสนักเรียน", key: "code", width: 16 },
       { header: "ชื่อ-นามสกุล", key: "name", width: 28 },
       { header: "ชื่อเล่น", key: "nick", width: 12 },
-      { header: "ชั้น", key: "grade", width: 12 },
-      { header: "ห้องเรียน", key: "classroom", width: 12 },
-      { header: "เบอร์โทรนักเรียน", key: "phone", width: 16 },
+      { header: "ชั้นศาสนา", key: "religious_grade", width: 14 },
+      { header: "ชั้นสามัญ", key: "general_grade", width: 14 },
+      { header: "ค่าเดิม (ระดับชั้น/ห้อง)", key: "legacy_grade", width: 20 },
+      { header: "หอพัก", key: "dorm", width: 22 },
+      { header: "ห้องพัก", key: "room", width: 14 },
+      { header: "เบอร์ติดต่อ", key: "phone", width: 16 },
       { header: "ผู้ปกครอง", key: "parent", width: 22 },
       { header: "เบอร์ผู้ปกครอง", key: "parent_phone", width: 16 },
       { header: "สถานะ", key: "status", width: 16 },
     ];
 
-    const { data, error } = await supabase
-      .from("students")
-      .select(
-        "student_code, first_name, last_name, nickname, grade_level, classroom, phone, parent_name, parent_phone, status"
-      )
-      .order("student_code", { ascending: true })
-      .limit(5000);
+    const [{ data, error }, { data: staysRaw }] = await Promise.all([
+      supabase
+        .from("students")
+        .select(
+          "id, student_code, first_name, last_name, nickname, religious_grade, general_grade, grade_level, classroom, phone, parent_name, parent_phone, status"
+        )
+        .order("student_code", { ascending: true })
+        .limit(5000),
+      supabase
+        .from("student_stays")
+        .select("student_id, dormitory_id, dormitories(code, name), rooms(code)")
+        .eq("status", "active"),
+    ]);
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
+    const stayMap = new Map<
+      string,
+      { dormitory_id: string; dormLabel: string; roomCode: string }
+    >();
+    for (const st of staysRaw ?? []) {
+      const dorm = Array.isArray(st.dormitories) ? st.dormitories[0] : st.dormitories;
+      const room = Array.isArray(st.rooms) ? st.rooms[0] : st.rooms;
+      if (!stayMap.has(st.student_id)) {
+        stayMap.set(st.student_id, {
+          dormitory_id: st.dormitory_id,
+          dormLabel: dorm ? `${dorm.code} - ${dorm.name}` : "-",
+          roomCode: room?.code ?? "-",
+        });
+      }
+    }
+
     for (const s of data ?? []) {
+      const stay = stayMap.get(s.id);
+      if (dormitoryId && stay?.dormitory_id !== dormitoryId) continue;
+
       sheet.addRow({
         code: sanitizeCsvCell(s.student_code),
         name: sanitizeCsvCell(`${s.first_name} ${s.last_name}`.trim()),
         nick: sanitizeCsvCell(s.nickname ?? ""),
-        grade: sanitizeCsvCell(s.grade_level ?? ""),
-        classroom: sanitizeCsvCell(s.classroom ?? ""),
+        religious_grade: sanitizeCsvCell(s.religious_grade ?? ""),
+        general_grade: sanitizeCsvCell(s.general_grade ?? ""),
+        legacy_grade: sanitizeCsvCell(
+          [s.grade_level, s.classroom].filter(Boolean).join(" / ")
+        ),
+        dorm: sanitizeCsvCell(stay?.dormLabel ?? "ยังไม่ได้จัดห้อง"),
+        room: sanitizeCsvCell(stay ? `ห้อง ${stay.roomCode}` : "ยังไม่ได้จัดห้อง"),
         phone: sanitizeCsvCell(s.phone ?? ""),
         parent: sanitizeCsvCell(s.parent_name ?? ""),
         parent_phone: sanitizeCsvCell(s.parent_phone ?? ""),

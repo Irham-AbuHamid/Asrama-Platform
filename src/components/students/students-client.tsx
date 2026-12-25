@@ -6,13 +6,14 @@ import { useRouter } from "next/navigation";
 import {
   ChevronLeft,
   ChevronRight,
+  Eye,
   FileSpreadsheet,
   Loader2,
+  Pencil,
   Plus,
   Search,
   Upload,
   Users,
-  Eye,
 } from "lucide-react";
 import {
   commitStudentImport,
@@ -25,13 +26,15 @@ import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { Card } from "@/components/ui/card";
 import { EmptyState, PageHeader } from "@/components/ui/stat-card";
-import type { Student } from "@/types/database";
+import type { StudentWithStay } from "@/types/database";
 
 interface ImportRow {
   student_code: string;
   first_name: string;
   last_name: string;
   nickname?: string;
+  religious_grade?: string;
+  general_grade?: string;
   grade_level?: string;
   classroom?: string;
   phone?: string;
@@ -47,28 +50,40 @@ export function StudentsClient({
   pageSize,
   initialQuery,
   initialStatus,
+  initialDormitoryId,
+  initialReligiousGrade,
+  initialGeneralGrade,
   isAdmin,
   dormitories,
+  allDormitories,
   rooms,
   cycles,
 }: {
-  students: Student[];
+  students: StudentWithStay[];
   total: number;
   page: number;
   pageSize: number;
   initialQuery: string;
   initialStatus: string;
+  initialDormitoryId: string;
+  initialReligiousGrade: string;
+  initialGeneralGrade: string;
   isAdmin: boolean;
   dormitories: Array<{ id: string; code: string; name: string }>;
+  allDormitories: Array<{ id: string; code: string; name: string; is_active: boolean }>;
   rooms: Array<{ id: string; dormitory_id: string; code: string; name: string | null }>;
   cycles: Array<{ id: string; name: string; status: string }>;
 }) {
   const router = useRouter();
   const [search, setSearch] = React.useState(initialQuery);
   const [statusFilter, setStatusFilter] = React.useState(initialStatus);
+  const [dormFilter, setDormFilter] = React.useState(initialDormitoryId);
+  const [religiousFilter, setReligiousFilter] = React.useState(initialReligiousGrade);
+  const [generalFilter, setGeneralFilter] = React.useState(initialGeneralGrade);
 
-  // Add Student Modal
-  const [addOpen, setAddOpen] = React.useState(false);
+  // Add / Edit Student Modal
+  const [formOpen, setFormOpen] = React.useState(false);
+  const [editingStudent, setEditingStudent] = React.useState<StudentWithStay | null>(null);
   const [saving, setSaving] = React.useState(false);
   const [formError, setFormError] = React.useState<string | null>(null);
   const [form, setForm] = React.useState({
@@ -76,15 +91,15 @@ export function StudentsClient({
     first_name: "",
     last_name: "",
     nickname: "",
-    grade_level: "",
-    classroom: "",
+    religious_grade: "",
+    general_grade: "",
     phone: "",
     parent_name: "",
     parent_phone: "",
     address: "",
     medical_notes: "",
     status: "active",
-    dormitory_id: dormitories[0]?.id ?? "",
+    dormitory_id: "",
     room_id: "",
     cycle_id: cycles.find((c) => c.status === "active")?.id ?? cycles[0]?.id ?? "",
   });
@@ -103,43 +118,103 @@ export function StudentsClient({
   const filteredRooms = rooms.filter((r) => r.dormitory_id === form.dormitory_id);
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
-  function applyFilters(nextPage = 1) {
-    const q = new URLSearchParams();
-    if (search.trim()) q.set("q", search.trim());
-    if (statusFilter !== "all") q.set("status", statusFilter);
-    q.set("page", String(nextPage));
-    router.push(`/students?${q.toString()}`);
-  }
-
-  async function handleAddSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setSaving(true);
+  function openAddModal() {
+    setEditingStudent(null);
     setFormError(null);
-    const res = await createOrUpdateStudent({
-      ...form,
-      dormitory_id: form.dormitory_id || null,
-      room_id: form.room_id || null,
-      cycle_id: form.cycle_id || null,
-    });
-    setSaving(false);
-    if (!res.ok) {
-      setFormError(res.error || "ไม่สามารถบันทึกได้");
-      return;
-    }
-    setAddOpen(false);
-    setForm((prev) => ({
-      ...prev,
+    setForm({
       student_code: "",
       first_name: "",
       last_name: "",
       nickname: "",
+      religious_grade: "",
+      general_grade: "",
       phone: "",
       parent_name: "",
       parent_phone: "",
       address: "",
       medical_notes: "",
+      status: "active",
+      dormitory_id: "",
       room_id: "",
-    }));
+      cycle_id: cycles.find((c) => c.status === "active")?.id ?? cycles[0]?.id ?? "",
+    });
+    setFormOpen(true);
+  }
+
+  function openEditModal(student: StudentWithStay) {
+    setEditingStudent(student);
+    setFormError(null);
+    setForm({
+      student_code: student.student_code,
+      first_name: student.first_name,
+      last_name: student.last_name,
+      nickname: student.nickname ?? "",
+      religious_grade: student.religious_grade ?? "",
+      general_grade: student.general_grade ?? "",
+      phone: student.phone ?? "",
+      parent_name: student.parent_name ?? "",
+      parent_phone: student.parent_phone ?? "",
+      address: student.address ?? "",
+      medical_notes: student.medical_notes ?? "",
+      status: student.status,
+      dormitory_id: "",
+      room_id: "",
+      cycle_id: cycles.find((c) => c.status === "active")?.id ?? cycles[0]?.id ?? "",
+    });
+    setFormOpen(true);
+  }
+
+  function applyFilters(nextPage = 1) {
+    const q = new URLSearchParams();
+    if (search.trim()) q.set("q", search.trim());
+    if (statusFilter !== "all") q.set("status", statusFilter);
+    if (dormFilter !== "all") q.set("dormitoryId", dormFilter);
+    if (religiousFilter.trim()) q.set("religiousGrade", religiousFilter.trim());
+    if (generalFilter.trim()) q.set("generalGrade", generalFilter.trim());
+    q.set("page", String(nextPage));
+    router.push(`/students?${q.toString()}`);
+  }
+
+  async function handleFormSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setFormError(null);
+    const res = await createOrUpdateStudent(
+      {
+        student_code: form.student_code,
+        first_name: form.first_name,
+        last_name: form.last_name,
+        nickname: form.nickname || null,
+        religious_grade: form.religious_grade || null,
+        general_grade: form.general_grade || null,
+        phone: form.phone || null,
+        parent_name: form.parent_name || null,
+        parent_phone: form.parent_phone || null,
+        address: form.address || null,
+        medical_notes: form.medical_notes || null,
+        status: form.status,
+        ...(editingStudent
+          ? {}
+          : {
+              dormitory_id: form.dormitory_id || null,
+              room_id: form.room_id || null,
+              cycle_id: form.cycle_id || null,
+            }),
+      },
+      editingStudent?.id
+    );
+    setSaving(false);
+    if (!res.ok) {
+      setFormError(res.error || "ไม่สามารถบันทึกได้");
+      return;
+    }
+    if (res.error) {
+      setFormError(res.error);
+      router.refresh();
+      return;
+    }
+    setFormOpen(false);
+    setEditingStudent(null);
     router.refresh();
   }
 
@@ -173,9 +248,11 @@ export function StudentsClient({
           first_name: get(["first_name", "firstname", "ชื่อ"]) || cols[1] || "",
           last_name: get(["last_name", "lastname", "นามสกุล"]) || cols[2] || "",
           nickname: get(["nickname", "ชื่อเล่น"]),
-          grade_level: get(["grade_level", "grade", "ชั้น"]),
+          religious_grade: get(["religious_grade", "ชั้นศาสนา", "ศาสนา"]),
+          general_grade: get(["general_grade", "ชั้นสามัญ", "สามัญ"]),
+          grade_level: get(["grade_level", "grade", "ชั้น", "ระดับชั้น"]),
           classroom: get(["classroom", "class", "ห้องเรียน"]),
-          phone: get(["phone", "เบอร์โทร"]),
+          phone: get(["phone", "เบอร์โทร", "เบอร์ติดต่อ"]),
           parent_name: get(["parent_name", "ผู้ปกครอง"]),
           parent_phone: get(["parent_phone", "เบอร์ผู้ปกครอง"]),
           room_code: get(["room_code", "room", "ห้องพัก"]),
@@ -207,6 +284,11 @@ export function StudentsClient({
     router.refresh();
   }
 
+  const exportUrl =
+    dormFilter !== "all" && dormFilter !== "unassigned"
+      ? `/api/reports/export?type=students&dormitoryId=${encodeURIComponent(dormFilter)}`
+      : "/api/reports/export?type=students";
+
   return (
     <div className="space-y-5">
       <PageHeader
@@ -214,7 +296,7 @@ export function StudentsClient({
         description={`จำนวนทั้งหมด ${total.toLocaleString()} รายการ`}
         actions={
           <>
-            <a href="/api/reports/export?type=students">
+            <a href={exportUrl}>
               <Button variant="outline" size="sm">
                 <FileSpreadsheet className="h-4 w-4" />
                 ส่งออก Excel
@@ -226,7 +308,7 @@ export function StudentsClient({
                   <Upload className="h-4 w-4" />
                   นำเข้า CSV
                 </Button>
-                <Button variant="primary" size="sm" onClick={() => setAddOpen(true)}>
+                <Button variant="primary" size="sm" onClick={openAddModal}>
                   <Plus className="h-4 w-4" />
                   เพิ่มนักเรียน
                 </Button>
@@ -242,30 +324,56 @@ export function StudentsClient({
           e.preventDefault();
           applyFilters(1);
         }}
-        className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row"
+        className="grid grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-6"
       >
-        <div className="relative flex-1">
+        <div className="relative sm:col-span-2 lg:col-span-2">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
-            placeholder="ค้นหาด้วยรหัสนักเรียน, ชื่อ, นามสกุล หรือชื่อเล่น..."
+            placeholder="ค้นหารหัส, ชื่อ, นามสกุล, ชื่อเล่น..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-9"
           />
         </div>
         <Select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="sm:w-44"
+          value={dormFilter}
+          onChange={(e) => setDormFilter(e.target.value)}
+          aria-label="กรองตามหอพัก"
         >
-          <option value="all">ทุกสถานะ</option>
-          <option value="active">พักอยู่ปกติ</option>
-          <option value="inactive">พักชั่วคราว</option>
-          <option value="graduated">สำเร็จการศึกษา</option>
-          <option value="transferred">ย้ายออก</option>
-          <option value="suspended">ระงับสิทธิ์</option>
+          <option value="all">ทุกหอพัก</option>
+          <option value="unassigned">ยังไม่ได้จัดห้อง</option>
+          {allDormitories.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.code} — {d.name}
+            </option>
+          ))}
         </Select>
-        <Button type="submit">ค้นหา</Button>
+        <Input
+          placeholder="ชั้นศาสนา เช่น 3/1"
+          value={religiousFilter}
+          onChange={(e) => setReligiousFilter(e.target.value)}
+        />
+        <Input
+          placeholder="ชั้นสามัญ เช่น 2/4"
+          value={generalFilter}
+          onChange={(e) => setGeneralFilter(e.target.value)}
+        />
+        <div className="flex gap-2">
+          <Select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            aria-label="กรองตามสถานะ"
+            className="min-w-0 flex-1"
+          >
+            <option value="all">ทุกสถานะ</option>
+            <option value="active">พักอยู่ปกติ</option>
+            <option value="inactive">พักชั่วคราว</option>
+            <option value="graduated">สำเร็จการศึกษา</option>
+            <option value="transferred">ย้ายออก</option>
+            <option value="suspended">ระงับสิทธิ์</option>
+          </Select>
+          <Button type="submit">ค้นหา</Button>
+        </div>
       </form>
 
       {/* Table */}
@@ -274,8 +382,8 @@ export function StudentsClient({
           <div className="p-6">
             <EmptyState
               icon={<Users className="h-6 w-6" />}
-              title="ยังไม่มีข้อมูลนักเรียน"
-              description="สามารถเพิ่มนักเรียนรายบุคคลหรือนำเข้าด้วยไฟล์ CSV/Excel"
+              title="ไม่พบข้อมูลนักเรียน"
+              description="สามารถเพิ่มนักเรียนรายบุคคล นำเข้าด้วยไฟล์ CSV หรือปรับตัวกรองการค้นหา"
             />
           </div>
         ) : (
@@ -283,51 +391,106 @@ export function StudentsClient({
             <table className="w-full text-left text-sm">
               <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                 <tr>
-                  <th className="px-4 py-3">รหัส</th>
-                  <th className="px-4 py-3">ชื่อ-นามสกุล</th>
-                  <th className="px-4 py-3">ระดับชั้น</th>
-                  <th className="px-4 py-3">เบอร์ติดต่อ</th>
-                  <th className="px-4 py-3">ผู้ปกครอง</th>
-                  <th className="px-4 py-3">สถานะ</th>
-                  <th className="px-4 py-3 text-right">จัดการ</th>
+                  <th className="px-3.5 py-3 whitespace-nowrap">รหัสนักเรียน</th>
+                  <th className="px-3.5 py-3 whitespace-nowrap">ชื่อ–นามสกุล</th>
+                  <th className="px-3.5 py-3 whitespace-nowrap">ชั้นศาสนา</th>
+                  <th className="px-3.5 py-3 whitespace-nowrap">ชั้นสามัญ</th>
+                  <th className="px-3.5 py-3 whitespace-nowrap">หอพัก</th>
+                  <th className="px-3.5 py-3 whitespace-nowrap">ห้องพัก</th>
+                  <th className="px-3.5 py-3 whitespace-nowrap">เบอร์ติดต่อ</th>
+                  <th className="px-3.5 py-3 whitespace-nowrap">ผู้ปกครอง</th>
+                  <th className="px-3.5 py-3 whitespace-nowrap">สถานะ</th>
+                  <th className="px-3.5 py-3 text-right whitespace-nowrap">จัดการ</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {students.map((s) => {
                   const st = formatStudentStatus(s.status);
+                  const legacyLabel = [s.grade_level, s.classroom]
+                    .filter(Boolean)
+                    .join(" / ");
+                  const hasLegacyOnly =
+                    !s.religious_grade && !s.general_grade && Boolean(legacyLabel);
+
                   return (
                     <tr key={s.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3 font-mono text-xs font-medium text-slate-700">
+                      <td className="px-3.5 py-3 font-mono text-xs font-medium text-slate-700 whitespace-nowrap">
                         {s.student_code}
                       </td>
-                      <td className="px-4 py-3">
-                        <p className="font-medium text-slate-900">
+                      <td className="px-3.5 py-3">
+                        <p className="font-medium text-slate-900 whitespace-nowrap">
                           {s.first_name} {s.last_name}
                         </p>
                         {s.nickname && (
                           <p className="text-xs text-slate-500">ชื่อเล่น: {s.nickname}</p>
                         )}
+                        {hasLegacyOnly && (
+                          <p className="mt-0.5 text-[11px] text-amber-700">
+                            ค่าเดิมรอตรวจสอบ: {legacyLabel}
+                          </p>
+                        )}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">
-                        {[s.grade_level, s.classroom].filter(Boolean).join("/") || "-"}
+                      <td className="px-3.5 py-3 text-slate-700 whitespace-nowrap">
+                        {s.religious_grade || "-"}
                       </td>
-                      <td className="px-4 py-3 text-slate-600">{s.phone || "-"}</td>
-                      <td className="px-4 py-3 text-slate-600">
+                      <td className="px-3.5 py-3 text-slate-700 whitespace-nowrap">
+                        {s.general_grade || "-"}
+                      </td>
+                      <td className="px-3.5 py-3 whitespace-nowrap">
+                        {s.active_stay ? (
+                          <div>
+                            <p className="text-xs font-semibold text-slate-800">
+                              {s.active_stay.dormitory_code}
+                            </p>
+                            <p className="text-[11px] text-slate-500">
+                              {s.active_stay.dormitory_name}
+                            </p>
+                          </div>
+                        ) : (
+                          <span className="text-xs text-slate-400">ยังไม่ได้จัดห้อง</span>
+                        )}
+                      </td>
+                      <td className="px-3.5 py-3 whitespace-nowrap">
+                        {s.active_stay ? (
+                          <Badge variant="brand" className="font-mono">
+                            ห้อง {s.active_stay.room_code}
+                          </Badge>
+                        ) : (
+                          <Badge variant="muted">ยังไม่ได้จัดห้อง</Badge>
+                        )}
+                      </td>
+                      <td className="px-3.5 py-3 text-slate-600 whitespace-nowrap">
+                        {s.phone || "-"}
+                      </td>
+                      <td className="px-3.5 py-3 text-slate-600 whitespace-nowrap">
                         <p>{s.parent_name || "-"}</p>
                         {s.parent_phone && (
                           <p className="text-xs text-slate-400">{s.parent_phone}</p>
                         )}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3.5 py-3 whitespace-nowrap">
                         <Badge variant={st.variant}>{st.label}</Badge>
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <Link href={`/students/${s.id}`}>
-                          <Button variant="ghost" size="sm">
-                            <Eye className="h-3.5 w-3.5" />
-                            ดูประวัติ
-                          </Button>
-                        </Link>
+                      <td className="px-3.5 py-3 text-right whitespace-nowrap">
+                        <div className="inline-flex items-center gap-1">
+                          {isAdmin && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEditModal(s)}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              แก้ไข
+                            </Button>
+                          )}
+                          <Link href={`/students/${s.id}`}>
+                            <Button variant="ghost" size="sm">
+                              <Eye className="h-3.5 w-3.5" />
+                              ดูประวัติ
+                            </Button>
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -367,20 +530,36 @@ export function StudentsClient({
         </div>
       )}
 
-      {/* Add Student Modal */}
+      {/* Add / Edit Student Modal */}
       <Modal
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        title="เพิ่มข้อมูลนักเรียนใหม่"
-        description="กรอกรายละเอียดนักเรียนและกำหนดหอพัก/ห้องพัก (ถ้ามี)"
+        open={formOpen}
+        onClose={() => setFormOpen(false)}
+        title={editingStudent ? "แก้ไขข้อมูลนักเรียน" : "เพิ่มข้อมูลนักเรียนใหม่"}
+        description={
+          editingStudent
+            ? "แก้ไขข้อมูลส่วนตัว ชั้นศาสนา และชั้นสามัญ (การจัดหรือย้ายห้องพักให้ทำที่หน้า หอพักและห้องพัก)"
+            : "กรอกรายละเอียดนักเรียน แยกชั้นศาสนาและชั้นสามัญอย่างชัดเจน"
+        }
         maxWidthClass="max-w-2xl"
       >
-        <form onSubmit={handleAddSubmit} className="space-y-4">
+        <form onSubmit={handleFormSubmit} className="space-y-4">
           {formError && (
             <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
               {formError}
             </div>
           )}
+
+          {editingStudent && (editingStudent.grade_level || editingStudent.classroom) && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+              ข้อมูลเดิมในระบบ (เก็บไว้เพื่อให้ตรวจสอบ): ระดับชั้นเดิม ={" "}
+              <strong>{editingStudent.grade_level || "-"}</strong> · ห้องเรียนเดิม ={" "}
+              <strong>{editingStudent.classroom || "-"}</strong>
+              <span className="block mt-0.5 text-amber-700">
+                กรุณาระบุชั้นศาสนาและชั้นสามัญด้านล่างให้ชัดเจน (ระบบจะไม่เดาหรือลบค่าเดิมให้อัตโนมัติ)
+              </span>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1">
               <Label>รหัสนักเรียน *</Label>
@@ -414,19 +593,19 @@ export function StudentsClient({
               />
             </div>
             <div className="space-y-1">
-              <Label>ระดับชั้น</Label>
+              <Label>ชั้นศาสนา</Label>
               <Input
-                placeholder="เช่น ม.1"
-                value={form.grade_level}
-                onChange={(e) => setForm({ ...form, grade_level: e.target.value })}
+                placeholder="เช่น 3/1"
+                value={form.religious_grade}
+                onChange={(e) => setForm({ ...form, religious_grade: e.target.value })}
               />
             </div>
             <div className="space-y-1">
-              <Label>ห้องเรียน</Label>
+              <Label>ชั้นสามัญ</Label>
               <Input
-                placeholder="เช่น 1"
-                value={form.classroom}
-                onChange={(e) => setForm({ ...form, classroom: e.target.value })}
+                placeholder="เช่น 2/4"
+                value={form.general_grade}
+                onChange={(e) => setForm({ ...form, general_grade: e.target.value })}
               />
             </div>
             <div className="space-y-1">
@@ -443,59 +622,87 @@ export function StudentsClient({
                 onChange={(e) => setForm({ ...form, parent_phone: e.target.value })}
               />
             </div>
-            <div className="space-y-1 sm:col-span-2">
+            <div className="space-y-1">
               <Label>ชื่อผู้ปกครอง</Label>
               <Input
                 value={form.parent_name}
                 onChange={(e) => setForm({ ...form, parent_name: e.target.value })}
               />
             </div>
+            <div className="space-y-1">
+              <Label>สถานะนักเรียน</Label>
+              <Select
+                value={form.status}
+                onChange={(e) => setForm({ ...form, status: e.target.value })}
+              >
+                <option value="active">พักอยู่ปกติ</option>
+                <option value="inactive">พักชั่วคราว</option>
+                <option value="graduated">สำเร็จการศึกษา</option>
+                <option value="transferred">ย้ายออก</option>
+                <option value="suspended">ระงับสิทธิ์</option>
+              </Select>
+            </div>
             <div className="space-y-1 sm:col-span-2">
-              <Label>ที่อยู่ / หมายเหตุสุขภาพ</Label>
+              <Label>ที่อยู่</Label>
               <Textarea
                 rows={2}
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
               />
             </div>
-            <div className="space-y-1">
-              <Label>หอพัก (ตัวเลือก)</Label>
-              <Select
-                value={form.dormitory_id}
-                onChange={(e) =>
-                  setForm({ ...form, dormitory_id: e.target.value, room_id: "" })
-                }
-              >
-                <option value="">ยังไม่กำหนด</option>
-                {dormitories.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </Select>
+            <div className="space-y-1 sm:col-span-2">
+              <Label>หมายเหตุสุขภาพ</Label>
+              <Textarea
+                rows={2}
+                value={form.medical_notes}
+                onChange={(e) => setForm({ ...form, medical_notes: e.target.value })}
+              />
             </div>
-            <div className="space-y-1">
-              <Label>ห้องพัก (ตัวเลือก)</Label>
-              <Select
-                value={form.room_id}
-                onChange={(e) => setForm({ ...form, room_id: e.target.value })}
-              >
-                <option value="">ยังไม่กำหนด</option>
-                {filteredRooms.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    ห้อง {r.code}
-                  </option>
-                ))}
-              </Select>
-            </div>
+
+            {!editingStudent && (
+              <>
+                <div className="space-y-1">
+                  <Label>หอพัก (ตัวเลือก — จัดเข้าห้องครั้งแรก)</Label>
+                  <Select
+                    value={form.dormitory_id}
+                    onChange={(e) =>
+                      setForm({ ...form, dormitory_id: e.target.value, room_id: "" })
+                    }
+                  >
+                    <option value="">ยังไม่กำหนด (จัดภายหลังได้ที่หน้าหอพัก)</option>
+                    {dormitories.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.name} ({d.code})
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1">
+                  <Label>ห้องพัก (ตัวเลือก)</Label>
+                  <Select
+                    value={form.room_id}
+                    onChange={(e) => setForm({ ...form, room_id: e.target.value })}
+                    disabled={!form.dormitory_id}
+                  >
+                    <option value="">ยังไม่กำหนด</option>
+                    {filteredRooms.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        ห้อง {r.code}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              </>
+            )}
           </div>
+
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="outline" onClick={() => setAddOpen(false)}>
+            <Button type="button" variant="outline" onClick={() => setFormOpen(false)}>
               ยกเลิก
             </Button>
             <Button type="submit" disabled={saving}>
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              บันทึกข้อมูล
+              {editingStudent ? "บันทึกการแก้ไข" : "บันทึกข้อมูล"}
             </Button>
           </div>
         </form>
@@ -506,7 +713,7 @@ export function StudentsClient({
         open={importOpen}
         onClose={() => setImportOpen(false)}
         title="นำเข้าข้อมูลนักเรียน (CSV)"
-        description="คอลัมน์ที่รองรับ: student_code, first_name, last_name, nickname, grade_level, classroom, phone, parent_name, parent_phone, room_code"
+        description="คอลัมน์ที่รองรับ: student_code, first_name, last_name, nickname, religious_grade (ชั้นศาสนา), general_grade (ชั้นสามัญ), phone, parent_name, parent_phone, room_code"
         maxWidthClass="max-w-2xl"
       >
         <div className="space-y-4">
@@ -520,7 +727,7 @@ export function StudentsClient({
                 <option value="">ไม่กำหนดอัตโนมัติ</option>
                 {dormitories.map((d) => (
                   <option key={d.id} value={d.id}>
-                    {d.name}
+                    {d.name} ({d.code})
                   </option>
                 ))}
               </Select>
@@ -561,7 +768,8 @@ export function StudentsClient({
                       <th className="px-3 py-2">รหัส</th>
                       <th className="px-3 py-2">ชื่อ</th>
                       <th className="px-3 py-2">นามสกุล</th>
-                      <th className="px-3 py-2">ชั้น</th>
+                      <th className="px-3 py-2">ชั้นศาสนา</th>
+                      <th className="px-3 py-2">ชั้นสามัญ</th>
                       <th className="px-3 py-2">ห้องพัก</th>
                     </tr>
                   </thead>
@@ -571,7 +779,8 @@ export function StudentsClient({
                         <td className="px-3 py-1.5 font-mono">{r.student_code}</td>
                         <td className="px-3 py-1.5">{r.first_name}</td>
                         <td className="px-3 py-1.5">{r.last_name}</td>
-                        <td className="px-3 py-1.5">{r.grade_level || "-"}</td>
+                        <td className="px-3 py-1.5">{r.religious_grade || "-"}</td>
+                        <td className="px-3 py-1.5">{r.general_grade || "-"}</td>
                         <td className="px-3 py-1.5">{r.room_code || "-"}</td>
                       </tr>
                     ))}

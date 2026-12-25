@@ -5,9 +5,12 @@ import { createClient } from "@/lib/supabase/server";
 import { requireAdmin } from "@/lib/auth";
 import { writeAuditLog } from "@/lib/audit";
 import {
+  bulkAssignRoomSchema,
   cycleSchema,
   dormitorySchema,
+  permanentDeleteSchema,
   roomSchema,
+  toggleActiveSchema,
   transferRoomSchema,
 } from "@/lib/validations";
 
@@ -137,5 +140,166 @@ export async function transferStudentRoom(
   revalidatePath("/rooms");
   revalidatePath("/students");
   revalidatePath("/attendance");
+  revalidatePath("/leaves");
+  revalidatePath("/reports");
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function bulkAssignStudentsToRoom(
+  raw: Record<string, unknown>
+): Promise<{
+  ok: boolean;
+  error?: string;
+  assigned_count?: number;
+  occupancy_after?: number;
+  capacity?: number;
+}> {
+  await requireAdmin();
+  const parsed = bulkAssignRoomSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "ข้อมูลการจัดห้องไม่ถูกต้อง" };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("assign_students_to_room", {
+    p_student_ids: parsed.data.student_ids,
+    p_dormitory_id: parsed.data.dormitory_id,
+    p_room_id: parsed.data.room_id,
+    p_cycle_id: parsed.data.cycle_id,
+    p_start_date: parsed.data.start_date,
+    p_note: parsed.data.note || null,
+  });
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/rooms");
+  revalidatePath("/students");
+  revalidatePath("/attendance");
+  revalidatePath("/leaves");
+  revalidatePath("/reports");
+  revalidatePath("/");
+
+  const result = (data ?? {}) as {
+    assigned_count?: number;
+    occupancy_after?: number;
+    capacity?: number;
+  };
+  return { ok: true, ...result };
+}
+
+export async function toggleDormitoryActive(
+  raw: Record<string, unknown>
+): Promise<{ ok: boolean; error?: string }> {
+  await requireAdmin();
+  const parsed = toggleActiveSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "ข้อมูลไม่ถูกต้อง" };
+  }
+
+  if (!parsed.data.is_active && !parsed.data.reason?.trim()) {
+    return { ok: false, error: "กรุณาระบุเหตุผลในการปิดใช้งานหอพัก" };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_dormitory_active_status", {
+    p_dormitory_id: parsed.data.id,
+    p_is_active: parsed.data.is_active,
+    p_reason: parsed.data.reason || null,
+  });
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/rooms");
+  revalidatePath("/students");
+  revalidatePath("/attendance");
+  revalidatePath("/leaves");
+  revalidatePath("/reports");
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function toggleRoomActive(
+  raw: Record<string, unknown>
+): Promise<{ ok: boolean; error?: string }> {
+  await requireAdmin();
+  const parsed = toggleActiveSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "ข้อมูลไม่ถูกต้อง" };
+  }
+
+  if (!parsed.data.is_active && !parsed.data.reason?.trim()) {
+    return { ok: false, error: "กรุณาระบุเหตุผลในการปิดใช้งานห้องพัก" };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_room_active_status", {
+    p_room_id: parsed.data.id,
+    p_is_active: parsed.data.is_active,
+    p_reason: parsed.data.reason || null,
+  });
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/rooms");
+  revalidatePath("/students");
+  revalidatePath("/attendance");
+  revalidatePath("/leaves");
+  revalidatePath("/reports");
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function deleteDormitoryPermanent(
+  raw: Record<string, unknown>
+): Promise<{ ok: boolean; error?: string }> {
+  await requireAdmin();
+  const parsed = permanentDeleteSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "ข้อมูลไม่ถูกต้อง" };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_unused_dormitory", {
+    p_dormitory_id: parsed.data.id,
+    p_confirm_code: parsed.data.confirm_code,
+    p_reason: parsed.data.reason || null,
+  });
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/rooms");
+  revalidatePath("/students");
+  revalidatePath("/attendance");
+  revalidatePath("/leaves");
+  revalidatePath("/reports");
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function deleteRoomPermanent(
+  raw: Record<string, unknown>
+): Promise<{ ok: boolean; error?: string }> {
+  await requireAdmin();
+  const parsed = permanentDeleteSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "ข้อมูลไม่ถูกต้อง" };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("delete_unused_room", {
+    p_room_id: parsed.data.id,
+    p_confirm_code: parsed.data.confirm_code,
+    p_reason: parsed.data.reason || null,
+  });
+
+  if (error) return { ok: false, error: error.message };
+
+  revalidatePath("/rooms");
+  revalidatePath("/students");
+  revalidatePath("/attendance");
+  revalidatePath("/leaves");
+  revalidatePath("/reports");
+  revalidatePath("/");
   return { ok: true };
 }

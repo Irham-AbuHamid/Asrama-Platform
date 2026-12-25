@@ -32,6 +32,8 @@ export const studentSchema = z.object({
   first_name: z.string().trim().min(1, "กรุณากรอกชื่อ"),
   last_name: z.string().trim().min(1, "กรุณากรอกนามสกุล"),
   nickname: z.string().trim().optional().nullable(),
+  religious_grade: z.string().trim().max(32).optional().nullable(),
+  general_grade: z.string().trim().max(32).optional().nullable(),
   grade_level: z.string().trim().optional().nullable(),
   classroom: z.string().trim().optional().nullable(),
   phone: z.string().trim().optional().nullable(),
@@ -45,6 +47,27 @@ export const studentSchema = z.object({
   dormitory_id: z.string().uuid().optional().nullable(),
   room_id: z.string().uuid().optional().nullable(),
   cycle_id: z.string().uuid().optional().nullable(),
+});
+
+export const bulkAssignRoomSchema = z.object({
+  student_ids: z.array(z.string().uuid()).min(1, "กรุณาเลือกนักเรียนอย่างน้อย 1 คน"),
+  dormitory_id: z.string().uuid("กรุณาเลือกหอพัก"),
+  room_id: z.string().uuid("กรุณาเลือกห้องพัก"),
+  cycle_id: z.string().uuid("กรุณาเลือกรอบหอพัก"),
+  start_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "รูปแบบวันที่ไม่ถูกต้อง"),
+  note: z.string().trim().max(300).optional().nullable(),
+});
+
+export const toggleActiveSchema = z.object({
+  id: z.string().uuid(),
+  is_active: z.boolean(),
+  reason: z.string().trim().max(300).optional().nullable(),
+});
+
+export const permanentDeleteSchema = z.object({
+  id: z.string().uuid(),
+  confirm_code: z.string().trim().min(1, "กรุณาพิมพ์รหัสยืนยันให้ถูกต้อง"),
+  reason: z.string().trim().max(300).optional().nullable(),
 });
 
 export const roomSchema = z.object({

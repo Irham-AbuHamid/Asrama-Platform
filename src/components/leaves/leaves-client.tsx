@@ -41,12 +41,16 @@ interface LeaveRow {
 export function LeavesClient({
   leaves,
   stays,
+  dormitories,
   statusFilter,
+  dormitoryFilter,
   isAdmin,
 }: {
   leaves: LeaveRow[];
   stays: Array<{ stay_id: string; student_id: string; dormitory_id: string; label: string }>;
+  dormitories: Array<{ id: string; code: string; name: string }>;
   statusFilter: string;
+  dormitoryFilter: string;
   isAdmin: boolean;
 }) {
   const router = useRouter();
@@ -121,26 +125,50 @@ export function LeavesClient({
         }
       />
 
-      {/* Filter Tabs */}
-      <div className="flex flex-wrap gap-2">
-        {[
-          { key: "all", label: "ทั้งหมด" },
-          { key: "pending", label: "รออนุมัติ" },
-          { key: "approved", label: "อนุมัติแล้ว" },
-          { key: "returned", label: "กลับเข้าหอแล้ว" },
-          { key: "cancelled", label: "ยกเลิก" },
-        ].map((t) => (
-          <Button
-            key={t.key}
-            size="sm"
-            variant={statusFilter === t.key ? "default" : "outline"}
-            onClick={() =>
-              router.push(t.key === "all" ? "/leaves" : `/leaves?status=${t.key}`)
-            }
-          >
-            {t.label}
-          </Button>
-        ))}
+      {/* Filter Tabs + Dormitory Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {[
+            { key: "all", label: "ทั้งหมด" },
+            { key: "pending", label: "รออนุมัติ" },
+            { key: "approved", label: "อนุมัติแล้ว" },
+            { key: "returned", label: "กลับเข้าหอแล้ว" },
+            { key: "cancelled", label: "ยกเลิก" },
+          ].map((t) => {
+            const q = new URLSearchParams();
+            if (t.key !== "all") q.set("status", t.key);
+            if (dormitoryFilter !== "all") q.set("dormitoryId", dormitoryFilter);
+            const href = q.toString() ? `/leaves?${q.toString()}` : "/leaves";
+            return (
+              <Button
+                key={t.key}
+                size="sm"
+                variant={statusFilter === t.key ? "default" : "outline"}
+                onClick={() => router.push(href)}
+              >
+                {t.label}
+              </Button>
+            );
+          })}
+        </div>
+        <Select
+          value={dormitoryFilter}
+          onChange={(e) => {
+            const q = new URLSearchParams();
+            if (statusFilter !== "all") q.set("status", statusFilter);
+            if (e.target.value !== "all") q.set("dormitoryId", e.target.value);
+            router.push(q.toString() ? `/leaves?${q.toString()}` : "/leaves");
+          }}
+          className="w-full sm:w-60"
+          aria-label="กรองตามหอพัก"
+        >
+          <option value="all">ทุกหอพัก</option>
+          {dormitories.map((d) => (
+            <option key={d.id} value={d.id}>
+              {d.code} — {d.name}
+            </option>
+          ))}
+        </Select>
       </div>
 
       {/* Leaves Table */}

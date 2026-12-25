@@ -7,17 +7,18 @@ export const dynamic = "force-dynamic";
 export default async function LeavesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string }>;
+  searchParams: Promise<{ status?: string; dormitoryId?: string }>;
 }) {
   const ctx = await requireAuth();
   const params = await searchParams;
   const supabase = await createClient();
   const statusFilter = params.status || "all";
+  const dormitoryFilter = params.dormitoryId || "all";
 
   let leaveQuery = supabase
     .from("leave_records")
     .select(
-      "id, leave_type, status, start_at, expected_return_at, actual_return_at, reason, guardian_contact, dormitories(name), students(student_code, first_name, last_name)"
+      "id, dormitory_id, leave_type, status, start_at, expected_return_at, actual_return_at, reason, guardian_contact, dormitories(code, name), students(student_code, first_name, last_name)"
     )
     .order("created_at", { ascending: false })
     .limit(100);
@@ -25,14 +26,18 @@ export default async function LeavesPage({
   if (statusFilter !== "all") {
     leaveQuery = leaveQuery.eq("status", statusFilter);
   }
+  if (dormitoryFilter !== "all") {
+    leaveQuery = leaveQuery.eq("dormitory_id", dormitoryFilter);
+  }
 
-  const [{ data: leaves }, { data: stays }] = await Promise.all([
+  const [{ data: leaves }, { data: stays }, { data: dormitories }] = await Promise.all([
     leaveQuery,
     supabase
       .from("student_stays")
-      .select("id, student_id, dormitory_id, students(student_code, first_name, last_name), dormitories(name)")
+      .select("id, student_id, dormitory_id, students(student_code, first_name, last_name), dormitories(code, name)")
       .eq("status", "active")
       .limit(500),
+    supabase.from("dormitories").select("id, code, name").order("code"),
   ]);
 
   return (
@@ -51,7 +56,7 @@ export default async function LeavesPage({
           guardian_contact: l.guardian_contact,
           student_name: stu ? `${stu.first_name} ${stu.last_name}`.trim() : "-",
           student_code: stu?.student_code ?? "-",
-          dormitory_name: dorm?.name ?? "-",
+          dormitory_name: dorm ? `${dorm.code} — ${dorm.name}` : "-",
         };
       })}
       stays={(stays ?? []).map((s) => {
@@ -62,11 +67,13 @@ export default async function LeavesPage({
           student_id: s.student_id,
           dormitory_id: s.dormitory_id,
           label: stu
-            ? `${stu.student_code} - ${stu.first_name} ${stu.last_name} (${dorm?.name ?? ""})`
+            ? `${stu.student_code} - ${stu.first_name} ${stu.last_name} (${dorm?.code ?? ""} ${dorm?.name ?? ""})`
             : s.student_id,
         };
       })}
+      dormitories={dormitories ?? []}
       statusFilter={statusFilter}
+      dormitoryFilter={dormitoryFilter}
       isAdmin={ctx.isAdmin}
     />
   );

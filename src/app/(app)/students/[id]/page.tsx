@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/stat-card";
+import { StudentEditButton } from "@/components/students/student-edit-button";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ export default async function StudentDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  await requireAuth();
+  const ctx = await requireAuth();
   const { id } = await params;
   const supabase = await createClient();
 
@@ -78,7 +79,12 @@ export default async function StudentDetailPage({
       <PageHeader
         title={`${student.first_name} ${student.last_name}`}
         description={`รหัสนักเรียน ${student.student_code}${student.nickname ? ` · ชื่อเล่น ${student.nickname}` : ""}`}
-        actions={<Badge variant={st.variant}>{st.label}</Badge>}
+        actions={
+          <div className="flex items-center gap-2">
+            <Badge variant={st.variant}>{st.label}</Badge>
+            {ctx.isAdmin && <StudentEditButton student={student} />}
+          </div>
+        }
       />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
@@ -89,11 +95,23 @@ export default async function StudentDetailPage({
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <div className="flex justify-between">
-              <span className="text-slate-500">ระดับชั้น</span>
+              <span className="text-slate-500">ชั้นศาสนา</span>
               <span className="font-medium text-slate-900">
-                {[student.grade_level, student.classroom].filter(Boolean).join("/") || "-"}
+                {student.religious_grade || "-"}
               </span>
             </div>
+            <div className="flex justify-between">
+              <span className="text-slate-500">ชั้นสามัญ</span>
+              <span className="font-medium text-slate-900">
+                {student.general_grade || "-"}
+              </span>
+            </div>
+            {(student.grade_level || student.classroom) && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                ค่าเดิม (รอตรวจสอบ):{" "}
+                {[student.grade_level, student.classroom].filter(Boolean).join(" / ")}
+              </div>
+            )}
             <div className="flex justify-between">
               <span className="flex items-center gap-1 text-slate-500">
                 <Phone className="h-3.5 w-3.5" /> เบอร์นักเรียน
@@ -158,6 +176,14 @@ export default async function StudentDetailPage({
                     </div>
                   );
                 })
+              )}
+              {(!stays || stays.every((s) => s.status !== "active")) && (
+                <p className="text-xs text-amber-700">
+                  ขณะนี้ยังไม่ได้จัดห้องพัก — สามารถจัดเข้าห้องได้ที่หน้า{" "}
+                  <Link href="/rooms" className="underline font-medium">
+                    หอพักและห้องพัก
+                  </Link>
+                </p>
               )}
             </div>
 
