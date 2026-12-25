@@ -18,7 +18,8 @@ export default async function AttendancePage({
     ? params.date
     : getBangkokDateISO();
 
-  const [{ data: dormitories }, { data: cycles }] = await Promise.all([
+  // Fetch dormitories, cycles, and rooms in parallel (saves 1 DB RTT)
+  const [{ data: dormitories }, { data: cycles }, { data: allRooms }] = await Promise.all([
     supabase
       .from("dormitories")
       .select("id, code, name")
@@ -28,6 +29,11 @@ export default async function AttendancePage({
       .from("dormitory_cycles")
       .select("id, name, status")
       .order("start_date", { ascending: false }),
+    supabase
+      .from("rooms")
+      .select("id, dormitory_id, code, name, zone, capacity")
+      .eq("is_active", true)
+      .order("code"),
   ]);
 
   const activeCycle =
@@ -38,19 +44,12 @@ export default async function AttendancePage({
       ? params.dormitoryId
       : dormitories?.[0]?.id || "";
 
-  const { data: rooms } = selectedDormId
-    ? await supabase
-        .from("rooms")
-        .select("id, code, name, zone, capacity")
-        .eq("dormitory_id", selectedDormId)
-        .eq("is_active", true)
-        .order("code")
-    : { data: [] };
+  const rooms = (allRooms ?? []).filter((r) => r.dormitory_id === selectedDormId);
 
   const selectedRoomId =
-    params.roomId && rooms?.some((r) => r.id === params.roomId)
+    params.roomId && rooms.some((r) => r.id === params.roomId)
       ? params.roomId
-      : rooms?.[0]?.id || "";
+      : rooms[0]?.id || "";
 
   let stays: Array<{
     stay_id: string;
@@ -68,7 +67,11 @@ export default async function AttendancePage({
   let batchSubmittedAt: string | null = null;
 
   if (selectedDormId && selectedRoomId && activeCycle) {
-    const [{ data: staysData }, { data: session }] = await Promise.all([
+    const windowStart = `${date}T20:00:00+07:00`;
+    const windowEnd = `${date}T22:00:00+07:00`;
+
+    // Fetch stays, session, and approvedLeaves in parallel (saves 1 DB RTT)
+    const [{ data: staysData }, { data: session }, { data: approvedLeaves }] = await Promise.all([
       supabase
         .from("student_stays")
         .select(
@@ -84,6 +87,13 @@ export default async function AttendancePage({
         .eq("dormitory_id", selectedDormId)
         .eq("attendance_date", date)
         .maybeSingle(),
+      supabase
+        .from("leave_records")
+        .select("student_id")
+        .eq("dormitory_id", selectedDormId)
+        .eq("status", "approved")
+        .lte("start_at", windowEnd)
+        .gte("expected_return_at", windowStart),
     ]);
 
     const existingRecordsMap = new Map<
@@ -117,17 +127,6 @@ export default async function AttendancePage({
         });
       }
     }
-
-    const windowStart = `${date}T20:00:00+07:00`;
-    const windowEnd = `${date}T22:00:00+07:00`;
-
-    const { data: approvedLeaves } = await supabase
-      .from("leave_records")
-      .select("student_id")
-      .eq("dormitory_id", selectedDormId)
-      .eq("status", "approved")
-      .lte("start_at", windowEnd)
-      .gte("expected_return_at", windowStart);
 
     const leaveSet = new Set((approvedLeaves ?? []).map((l) => l.student_id));
 

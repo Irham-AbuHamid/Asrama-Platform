@@ -12,15 +12,17 @@ export default async function AuthenticatedLayout({
   const ctx = await requireAuth();
   const supabase = await createClient();
 
-  const { count: totalNotifs } = await supabase
-    .from("notifications")
-    .select("id", { head: true, count: "exact" });
-
-  const { count: readNotifs } = await supabase
-    .from("notification_user_states")
-    .select("id", { head: true, count: "exact" })
-    .eq("user_id", ctx.userId)
-    .eq("is_read", true);
+  // Parallelize notification counts (saves 1 DB RTT on every navigation)
+  const [{ count: totalNotifs }, { count: readNotifs }] = await Promise.all([
+    supabase
+      .from("notifications")
+      .select("id", { head: true, count: "exact" }),
+    supabase
+      .from("notification_user_states")
+      .select("id", { head: true, count: "exact" })
+      .eq("user_id", ctx.userId)
+      .eq("is_read", true),
+  ]);
 
   const unread = Math.max(0, (totalNotifs ?? 0) - (readNotifs ?? 0));
 

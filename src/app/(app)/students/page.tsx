@@ -29,22 +29,55 @@ export default async function StudentsPage({
   const page = Math.max(1, Number(params.page) || 1);
   const pageSize = 20;
 
-  // Fetch active stays so we can display dormitory/room from live stay records & filter by dormitory
-  const [{ data: activeStaysRaw }, { data: dormitories }, { data: rooms }, { data: cycles }] =
-    await Promise.all([
-      supabase
-        .from("student_stays")
-        .select(
-          "id, student_id, dormitory_id, room_id, cycle_id, start_date, dormitories(code, name), rooms(code)"
-        )
-        .eq("status", "active"),
-      supabase.from("dormitories").select("id, code, name, is_active").order("code"),
-      supabase.from("rooms").select("id, dormitory_id, code, name, capacity, is_active").order("code"),
-      supabase
-        .from("dormitory_cycles")
-        .select("id, name, status")
-        .order("start_date", { ascending: false }),
-    ]);
+  const from = (page - 1) * pageSize;
+  const to = from + pageSize - 1;
+
+  let q = supabase
+    .from("students")
+    .select(
+      "id, student_code, first_name, last_name, nickname, religious_grade, general_grade, grade_level, classroom, phone, parent_name, parent_phone, address, medical_notes, status, created_at",
+      { count: "exact" }
+    )
+    .order("student_code", { ascending: true });
+
+  if (status !== "all") {
+    q = q.eq("status", status);
+  }
+  if (religiousGrade) {
+    q = q.ilike("religious_grade", `%${religiousGrade.replace(/[%_,()]/g, "")}%`);
+  }
+  if (generalGrade) {
+    q = q.ilike("general_grade", `%${generalGrade.replace(/[%_,()]/g, "")}%`);
+  }
+  if (query) {
+    const clean = query.replace(/[%_,()]/g, "");
+    q = q.or(
+      `student_code.ilike.%${clean}%,first_name.ilike.%${clean}%,last_name.ilike.%${clean}%,nickname.ilike.%${clean}%,religious_grade.ilike.%${clean}%,general_grade.ilike.%${clean}%`
+    );
+  }
+
+  // Parallelize students query with metadata & active stays (saves 1 DB RTT)
+  const [
+    { data: activeStaysRaw },
+    { data: dormitories },
+    { data: rooms },
+    { data: cycles },
+    studentsResult,
+  ] = await Promise.all([
+    supabase
+      .from("student_stays")
+      .select(
+        "id, student_id, dormitory_id, room_id, cycle_id, start_date, dormitories(code, name), rooms(code)"
+      )
+      .eq("status", "active"),
+    supabase.from("dormitories").select("id, code, name, is_active").order("code"),
+    supabase.from("rooms").select("id, dormitory_id, code, name, capacity, is_active").order("code"),
+    supabase
+      .from("dormitory_cycles")
+      .select("id, name, status")
+      .order("start_date", { ascending: false }),
+    dormitoryId === "all" ? q.range(from, to) : q,
+  ]);
 
   const stayByStudent = new Map<
     string,
@@ -76,44 +109,18 @@ export default async function StudentsPage({
     }
   }
 
-  let q = supabase
-    .from("students")
-    .select("*", { count: "exact" })
-    .order("student_code", { ascending: true });
-
-  if (status !== "all") {
-    q = q.eq("status", status);
-  }
-  if (religiousGrade) {
-    q = q.ilike("religious_grade", `%${religiousGrade.replace(/[%_,()]/g, "")}%`);
-  }
-  if (generalGrade) {
-    q = q.ilike("general_grade", `%${generalGrade.replace(/[%_,()]/g, "")}%`);
-  }
-  if (query) {
-    const clean = query.replace(/[%_,()]/g, "");
-    q = q.or(
-      `student_code.ilike.%${clean}%,first_name.ilike.%${clean}%,last_name.ilike.%${clean}%,nickname.ilike.%${clean}%,religious_grade.ilike.%${clean}%,general_grade.ilike.%${clean}%`
-    );
-  }
-
-  const from = (page - 1) * pageSize;
-  const to = from + pageSize - 1;
-
   // Apply dormitory filter using active stay map
   let students: StudentWithStay[] = [];
   let total = 0;
 
   if (dormitoryId === "all") {
-    const { data, count } = await q.range(from, to);
-    total = count ?? 0;
-    students = (data ?? []).map((st) => ({
+    total = studentsResult.count ?? 0;
+    students = (studentsResult.data ?? []).map((st) => ({
       ...st,
       active_stay: stayByStudent.get(st.id) ?? null,
     }));
   } else {
-    const { data } = await q;
-    const filtered = (data ?? []).filter((st) => {
+    const filtered = (studentsResult.data ?? []).filter((st) => {
       const stay = stayByStudent.get(st.id);
       if (dormitoryId === "unassigned") return !stay;
       return stay?.dormitory_id === dormitoryId;

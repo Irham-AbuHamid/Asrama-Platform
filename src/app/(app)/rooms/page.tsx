@@ -25,11 +25,11 @@ export default async function RoomsPage() {
     { data: notifRefs },
     { data: students },
   ] = await Promise.all([
-    supabase.from("dormitories").select("*").order("code"),
-    supabase.from("rooms").select("*").order("code"),
+    supabase.from("dormitories").select("id, code, name, description, type, is_active").order("code"),
+    supabase.from("rooms").select("id, dormitory_id, code, name, zone, floor, capacity, is_active").order("code"),
     supabase
       .from("dormitory_cycles")
-      .select("*")
+      .select("id, name, academic_year, semester, start_date, end_date, status")
       .order("start_date", { ascending: false }),
     supabase
       .from("student_stays")

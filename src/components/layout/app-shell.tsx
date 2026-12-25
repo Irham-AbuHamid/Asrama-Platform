@@ -130,6 +130,7 @@ export function AppShell({
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    prefetch={true}
                     onClick={() => setSidebarOpen(false)}
                     aria-current={active ? "page" : undefined}
                     className={cn(
@@ -177,6 +178,7 @@ export function AppShell({
                   <li key={item.href}>
                     <Link
                       href={item.href}
+                      prefetch={true}
                       onClick={() => setSidebarOpen(false)}
                       aria-current={active ? "page" : undefined}
                       className={cn(
