@@ -44,3 +44,10 @@ next-env.d.ts
 # supabase local
 supabase/.branches
 supabase/.temp
+
+# Ephemeral test account credentials (NEVER commit)
+.test-accounts.local.json
+.backup-test/
+
+# Real student staging data (NEVER commit PII to Git)
+data/staging/
